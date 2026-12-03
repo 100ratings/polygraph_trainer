@@ -29,3 +29,12 @@ assert.equal(P.compareVersions('1.2.10','1.2.9'),1);assert.equal(P.compareVersio
 // Simulate a long session: no immediate repetitions, all scenarios eventually visited.
 for(const mode of P.MODES){let seed=124;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};let data=P.emptyMode(),last=null;for(let i=0;i<3000;i++){const c=P.choose(mode,data,rng,now+i*1000,last);assert.notEqual(c.id,last);P.recordAttempt(data,c,i%7===0?failed:clean,now+i*1000);last=c.id;}assert.equal(P.summarize(data).seen,P.cases[mode].length);}
 console.log(`OK: ${checked} cenários, 288 verificações individuais de resposta incorreta, repetição adaptativa, histórico, versões e sessões longas`);
+// Every base/final map must place each object above its assigned location, including both together.
+for(const mode of P.MODES)for(const c of P.cases[mode]){
+ const d=P.decode(c.raw,c.speakers),before=P.visualCoordinates(d.normalized.slice(0,2)),after=P.visualCoordinates(d.actual.slice(0,2));
+ for(let i=0;i<2;i++) {assert.equal(before[i]<50,d.normalized[i]);assert.equal(after[i]<50,d.actual[i]);if(!d.truthA)assert.notEqual(before[i]<50,after[i]<50);else assert.equal(before[i],after[i]);}
+ assert.notEqual(before[0],before[1]);assert.notEqual(after[0],after[1]);
+ if(d.actual[0]===d.actual[1])assert.equal(Math.abs(after[0]-after[1]),18);
+}
+assert.deepEqual(P.visualCoordinates([null,null]),[null,null]);assert.deepEqual(P.visualCoordinates([true,null]),[25,null]);assert.deepEqual(P.visualCoordinates([false,false]),[66,84]);
+console.log('OK: todas as 72 imagens mentais e posições reais, inclusive objetos juntos, inversão e estados parciais');

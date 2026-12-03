@@ -75,6 +75,11 @@
     let ticket=rng()*total;for(let i=0;i<candidates.length;i++){ticket-=w[i];if(ticket<0)return candidates[i];}return candidates.at(-1);
   }
   function summarize(modeData){const vals=Object.values(modeData.records);const n=vals.reduce((a,b)=>a+b.n,0);const correct=vals.reduce((a,b)=>a+b.correct,0);const clean=vals.reduce((a,b)=>a+b.clean,0);const errors=vals.reduce((a,b)=>a+b.errors,0);const time=vals.reduce((a,b)=>a+b.n*b.avgMs,0);return {n,correct,clean,errors,seen:vals.length,mastered:vals.filter(s=>s.level>=4&&s.streak>=2).length,avgMs:n?Math.round(time/n):0,accuracy:n?Math.round(correct*100/n):0,streak:modeData.streak,best:modeData.best};}
+  function visualCoordinates(positions){
+    const places=positions.map(v=>v==null?null:(v?25:75));
+    if(places.length===2&&places[0]!==null&&places[0]===places[1])return [places[0]-9,places[1]+9];
+    return places;
+  }
   function compareVersions(a,b){const valid=v=>typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v);if(!valid(a)||!valid(b))return null;const A=a.split('.').map(Number),B=b.split('.').map(Number);for(let i=0;i<3;i++){if(A[i]!==B[i])return A[i]>B[i]?1:-1;}return 0;}
-  return {MODES,HINTS,keys,cases,getCase,decode,fresh,emptyMode,emptyProgress,statsFor,compareAnswer,recordAttempt,choose,priority,summarize,compareVersions};
+  return {MODES,HINTS,keys,cases,getCase,decode,fresh,emptyMode,emptyProgress,statsFor,compareAnswer,recordAttempt,choose,priority,summarize,visualCoordinates,compareVersions};
 });
