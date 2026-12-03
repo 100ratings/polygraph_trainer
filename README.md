@@ -19,7 +19,7 @@ O aplicativo é estático, sem APIs, dependências ou servidor pago. Publique a 
 
 ## Versionamento
 
-A versão atual é 1.0.4. Ao publicar nova versão, alinhe a constante VERSION em `app.js` e `sw.js`, os parâmetros `v` em `index.html` e `manifest.webmanifest` e a versão em `version.json`. A consulta sem cache é feita apenas na abertura real do JS e por comando manual; voltar do segundo plano não dispara a verificação. O service worker oferece fallback offline sem apagar os dados do usuário
+A versão atual é 1.0.5. Ao publicar nova versão, alinhe a constante VERSION em `app.js` e `sw.js`, os parâmetros `v` em `index.html` e `manifest.webmanifest` e a versão em `version.json`. A consulta sem cache é feita apenas na abertura real do JS e por comando manual; voltar do segundo plano não dispara a verificação. O service worker oferece fallback offline sem apagar os dados do usuário
 
 ## Testes
 

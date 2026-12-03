@@ -10,7 +10,7 @@ function fixture(initial=null){
  const nil={textContent:'',classList:{add(){},remove(){}},setAttribute(){},focus(){}};
  const body={classList:{toggle(k,v){if(v)classes.add(k);else classes.delete(k);}}};
  const document={body,documentElement:{dataset:{}},querySelector(s){return s==='#screen'?screen:s==='#toast'?nil:null;},querySelectorAll(){return [];},addEventListener(){},activeElement:null};
- const ctx={document,localStorage:{getItem(){return store;},setItem(_,v){store=v;}},navigator:{},matchMedia:()=>({matches:false}),Polygraph:P,Date,URL,location:{href:'https://example.test/polygraph/',protocol:'https:',replace(){}},fetch:async()=>({ok:true,json:async()=>({version:'1.0.4'})}),scrollTo(){},setTimeout(fn){timers.set(++seq,fn);return seq;},clearTimeout(n){timers.delete(n);},console};
+ const ctx={document,localStorage:{getItem(){return store;},setItem(_,v){store=v;}},navigator:{},matchMedia:()=>({matches:false}),Polygraph:P,Date,URL,location:{href:'https://example.test/polygraph/',protocol:'https:',replace(){}},fetch:async()=>({ok:true,json:async()=>({version:'1.0.5'})}),scrollTo(){},setTimeout(fn){timers.set(++seq,fn);return seq;},clearTimeout(n){timers.delete(n);},console};
  ctx.window=ctx;const sandbox=vm.createContext(ctx);vm.runInContext(source,sandbox);
  const run=code=>vm.runInContext(code,sandbox);
  const flush=()=>{const jobs=[...timers.values()];timers.clear();for(const fn of jobs)fn();};
@@ -29,7 +29,16 @@ for(const mode of P.MODES)for(const c of P.cases[mode]){
        if(i===0){t.run(`checkpoint('normalize',${Number(!d.normalized[i])})`);assert.equal(r().checkpointErrors,1);assert.match(t.html(),/Ainda não/);t.flush();assert.equal(r().q,0);}
        t.run(`checkpoint('normalize',${Number(d.normalized[i])})`);assert.equal(r().normal[i],d.normalized[i]);t.flush();
      }
-     assert.equal(r().stage,'count');t.run(`checkpoint('count',${d.count})`);t.flush();assert.equal(r().stage,'role');
+     assert.equal(r().stage,'count');
+     if(mode==='duo'){
+       const html=t.html(),names=r().names;
+       assert.match(html,/Quantos SIM na base de A/);
+       for(let i=0;i<3;i++){
+         const source=c.speakers[i],who=names[source],letter=source?'B':'A',raw=c.raw[i]?'SIM':'NÃO',base=d.normalized[i]?'SIM':'NÃO';
+         assert(html.includes(`Pergunta ${i+1}, ${who} (${letter}) respondeu ${raw}, ${source?'invertida':'mantida'}, base ${base}`));
+       }
+     }
+     t.run(`checkpoint('count',${d.count})`);t.flush();assert.equal(r().stage,'role');
      t.run(`checkpoint('role',${Number(d.truthA)})`);t.flush();assert.equal(r().stage,'visual');
      t.run(`handleAction('visual-choice',${Number(!d.truthA)})`);assert.equal(r().checkpointErrors,2);
      t.run(`handleAction('visual-choice',${Number(d.truthA)})`);if(!d.truthA)assert.match(t.html(),/visual-swap/);

@@ -1,6 +1,6 @@
-/* Polygraph Trainer v1.0.4 */
+/* Polygraph Trainer v1.0.5 */
 'use strict';
-const VERSION='1.0.4';
+const VERSION='1.0.5';
 const P=window.Polygraph;
 const STORAGE='polygraph-trainer-v1';
 const $=s=>document.querySelector(s);
@@ -128,7 +128,19 @@ function focusChoice(action,values,labels,correctValue=null,done=false){
   return guidedChoice(action,values,labels,correctValue,done);
 }
 function normalizedChips(){
-  return `<div class="focus-chips" aria-label="Respostas-base">${decode().normalized.map((b,i)=>`<span><small>P${i+1}</small> ${yes(b)}</span>`).join('')}</div>`;
+  const r=run(),c=scenario(),d=decode();
+  if(!isDuo())return `<div class="focus-chips" aria-label="Respostas-base">${d.normalized.map((b,i)=>`<span><small>P${i+1}</small> ${yes(b)}</span>`).join('')}</div>`;
+  return `<div class="focus-normalization" aria-label="Resposta original e resposta-base de A">
+    <p class="normalization-caption">Original → base de ${esc(r.names[0])} (A)</p>
+    <div class="normalization-grid">${d.normalized.map((b,i)=>{
+      const source=c.speakers[i],letter=source===0?'A':'B',name=esc(r.names[source]),raw=yes(c.raw[i]),base=yes(b);
+      return `<div class="normalization-item" aria-label="Pergunta ${i+1}, ${name} (${letter}) respondeu ${raw}, ${source===1?'invertida':'mantida'}, base ${base}">
+        <span class="normalization-source">P${i+1} · ${name} (${letter})</span>
+        <div class="normalization-flow"><span>${raw}</span><span aria-hidden="true">→</span><strong>${base}</strong></div>
+        <small>${source===1?'Invertida':'Mantida'}</small>
+      </div>`;
+    }).join('')}</div>
+  </div>`;
 }
 function questionScreen(){
   const r=run(),c=scenario(),i=r.q,g=guided(),done=g&&r.normal[i]!==null;
@@ -141,7 +153,7 @@ function questionScreen(){
 }
 function countScreen(){
   const r=run(),d=decode();
-  return focusLayout(focusPrompt('Contagem','Quantos SIM existem?',normalizedChips()),focusMap(d.normalized.slice(0,2)),`<div class="focus-decision"><span>Conte apenas as respostas-base</span></div>${r.count===null?focusChoice('count',[0,1,2,3],['0','1','2','3']):nextButton('count-next','Identificar o perfil')}`);
+  return focusLayout(focusPrompt('Contagem',isDuo()?'Quantos SIM na base de A?':'Quantos SIM existem?',normalizedChips()),focusMap(d.normalized.slice(0,2)),`<div class="focus-decision"><span>${isDuo()?'A mantém, B inverte · Conte os SIM da base em destaque':'Conte apenas as respostas-base'}</span></div>${r.count===null?focusChoice('count',[0,1,2,3],['0','1','2','3']):nextButton('count-next','Identificar o perfil')}`);
 }
 function roleScreen(){
   const r=run(),d=decode();

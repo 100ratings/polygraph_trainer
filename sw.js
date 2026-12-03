@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='1.0.4';
+const VERSION='1.0.5';
 const CACHE='polygraph-trainer-assets-'+VERSION;
 const BASE=new URL('./',self.location.href);
 const ASSETS=['./index.html','./styles.css?v='+VERSION,'./engine.js?v='+VERSION,'./app.js?v='+VERSION,'./manifest.webmanifest?v='+VERSION,'./icons/icon.svg?v='+VERSION,'./icons/icon-180.png?v='+VERSION,'./icons/icon-192.png?v='+VERSION,'./icons/icon-512.png?v='+VERSION,'./visuals/fist-right.webp?v='+VERSION,'./visuals/fist-left.webp?v='+VERSION,'./visuals/coin.webp?v='+VERSION,'./visuals/ring.webp?v='+VERSION];

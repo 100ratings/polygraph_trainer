@@ -136,3 +136,16 @@ body.training-focus{overflow:hidden}
  .focus-result .focus-visual,.focus-result .focus-map{height:135px;min-height:135px}
 }
 @media(prefers-reduced-motion:reduce){.focus-result .focus-map .visual-token{animation:none!important}}
+
+/* The original speaker and reply remain visible beside the normalized reply. */
+.focus-normalization{width:100%;max-width:440px}
+.normalization-caption{font-size:12px;font-weight:650;color:var(--sub);margin:0 0 6px;text-align:center}
+.normalization-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.normalization-item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 4px 7px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0}
+.normalization-source{font-size:11px;font-weight:750;line-height:1.2;color:var(--sub);overflow-wrap:anywhere}
+.normalization-flow{display:flex;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:750;white-space:nowrap;line-height:1.2}
+.normalization-flow>span:first-child{color:var(--sub)}.normalization-flow>span:nth-child(2){color:var(--muted);font-size:12px}
+.normalization-flow>strong{color:var(--green);background:var(--green-soft);border-radius:6px;padding:3px 4px;font-size:13px}
+.normalization-item small{font-size:10px;line-height:1.2;color:var(--muted)}
+.focus-sheet-content .normalization-caption{font-size:12px}
+@media(max-width:360px){.normalization-grid{gap:4px}.normalization-item{padding:6px 2px;gap:3px}.normalization-source{font-size:10px}.normalization-flow{gap:2px;font-size:12px}.normalization-flow>strong{font-size:12px;padding:3px}.normalization-caption{font-size:11px}.normalization-item small{font-size:9px}}
