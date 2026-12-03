@@ -1,0 +1,26 @@
+# Polygraph Trainer
+
+PWA de treinamento em português brasileiro para praticar o método de Bryn Reynolds e a variação para dois participantes apresentada por Andy no Keepers 12
+
+## Executar
+
+O aplicativo é estático, sem APIs, dependências ou servidor pago. Publique a raiz pelo GitHub Pages, branch `main`, ou sirva esta pasta por HTTP/HTTPS. No Safari do iPhone, use Compartilhar e Adicionar à Tela de Início
+
+## Treinamento
+
+- Duas pessoas, 64 combinações (4 distribuições × 2 perfis × 8 sequências de interlocutores)
+- Uma pessoa, 8 combinações (4 distribuições × 2 perfis)
+- Tutorial guiado interativo, auxílio sob demanda e treino sem dicas
+- Roteiro de apresentação e dicas independentes da matemática
+- Revisão adaptativa individual por cenário e famílias de erros, com intervalo mínimo de um exercício antes da repetição de um erro
+- Estatísticas, backup de progresso e preferências locais
+
+## Versionamento
+
+A versão inicial é 1.0.0. Ao publicar nova versão, alinhe a constante VERSION em `app.js` e `sw.js`, os parâmetros `v` em `index.html` e `manifest.webmanifest` e a versão em `version.json`. A consulta sem cache é feita apenas na abertura real do JS e por comando manual; voltar do segundo plano não dispara a verificação. O service worker oferece fallback offline sem apagar os dados do usuário
+
+## Testes
+
+`node tests/engine.test.cjs`
+
+Os testes verificam exaustivamente as 72 combinações, as quatro revelações, o intervalo de revisão, as prioridades de erros, a persistência por serialização e a comparação de versões
