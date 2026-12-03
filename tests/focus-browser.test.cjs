@@ -15,7 +15,7 @@ const order=['role','together','first','second'];
      const key='polygraph-trainer-v1',P=window.Polygraph;
      const prior=JSON.parse(localStorage.getItem(key)||'null');
      const r={id,names:['Pedro','Mariana'],objects:[{article:'a',name:'moeda'},{article:'o',name:'anel'}],q:0,stage:'questions',normal:[null,null,null],count:null,role:null,visualCorrected:false,answers:{},checkpointErrors:0,usedHint:level==='guided',startedAt:Date.now(),result:null,...options.run};
-     localStorage.setItem(key,JSON.stringify({schema:1,mode,settings:{theme:options.theme||'light',level,presentation:true,haptics:false,variety:false,memory:!!options.memory},progress:prior?.progress||P.emptyProgress(),runs:{duo:mode==='duo'?r:null,solo:mode==='solo'?r:null},open:true}));
+     localStorage.setItem(key,JSON.stringify({schema:1,mode,settings:{theme:options.theme||'light',level,presentation:true,haptics:false,variety:false,memory:!!options.memory,soloCount:!!options.soloCount,showMental:options.showMental!==false},progress:prior?.progress||P.emptyProgress(),runs:{duo:mode==='duo'?r:null,solo:mode==='solo'?r:null},open:true}));
    },{mode,level,id,options});
    await page.reload();await page.locator('.focus-main').waitFor();
  }
@@ -43,16 +43,22 @@ const order=['role','together','first','second'];
    assert(await page.getByRole('dialog').isVisible());
    assert.match(await page.locator('.focus-sheet-content').innerText(),/perfil|personagens/);
    await click('.focus-sheet-head button');
-   // Incorrect normalization, then automatic movement.
-   await click('[data-action=normalize][data-value="'+Number(!d.normalized[0])+'"]');
-   assert.match(await page.locator('.focus-feedback').innerText(),/Ainda não/);
+   // Only the two-person guide needs a normalization checkpoint.
+   if(mode==='duo'){
+     await click('[data-action=normalize][data-value="'+Number(!d.normalized[0])+'"]');
+     assert.match(await page.locator('.focus-feedback').innerText(),/Ainda não/);
+   }
    for(let i=0;i<3;i++){
      await waitStep('Pergunta '+(i+1)+' de 3');
      await geometry(mode+' Q'+(i+1));
-     await click('[data-action=normalize][data-value="'+Number(d.normalized[i])+'"]');
+     assert.equal(await page.locator('.focus-main .visual-token').count(),Math.min(2,i+1));
+     if(mode==='duo')await click('[data-action=normalize][data-value="'+Number(d.normalized[i])+'"]');
+     else{assert.equal(await page.locator('[data-action=normalize]').count(),0);await click('[data-action=next-question]');}
    }
-   await waitStep('Contagem');await geometry(mode+' count');
-   await click('[data-action=count][data-value="'+d.count+'"]');
+   if(mode==='duo'){
+     await waitStep('Contagem');await geometry(mode+' count');
+     await click('[data-action=count][data-value="'+d.count+'"]');
+   }
    await waitStep('Perfil psicológico');await geometry(mode+' role');
    await click('[data-action=role][data-value="'+Number(d.truthA)+'"]');
    await waitStep('Imagem mental');await geometry(mode+' image');
@@ -68,7 +74,7 @@ const order=['role','together','first','second'];
      await click('[data-answer="'+k+'"][data-value="'+expected[k]+'"]');
    }
    await waitStep('Resultado');await geometry(mode+' result');
-   const r=await getRun();assert.equal(r.result.score,4);assert.equal(r.checkpointErrors,3);
+   const r=await getRun();assert.equal(r.result.score,4);assert.equal(r.checkpointErrors,mode==='duo'?3:2);
    if(mode==='solo')await page.screenshot({path:'/tmp/polygraph-focus-result.png'});
    await click('[data-action=compare-visual]');assert.match(await page.locator('.focus-visual .visual-map').getAttribute('aria-label'),/Imagem mental/);
    await click('[data-action=focus-review]');assert.match(await page.locator('.focus-sheet-content').innerText(),/Como chegar às respostas/);await click('.focus-sheet-head button');
@@ -83,12 +89,13 @@ const order=['role','together','first','second'];
     await click('[data-action=focus-method]');assert(await page.locator('.focus-sheet .visual-token').count()>0);await click('.focus-sheet-head button');
   }else assert.equal(await page.locator('[data-action=focus-method]').count(),0);
   for(let i=0;i<3;i++){
-    await waitStep('Pergunta '+(i+1)+' de 3');assert.equal(await page.locator('.focus-main .visual-token').count(),0);
+    await waitStep('Pergunta '+(i+1)+' de 3');assert.equal(await page.locator('.focus-main .visual-token').count(),Math.min(2,i+1));
     await click('[data-action=next-question]');
   }
   for(let i=0;i<4;i++){
     await waitStep('Revelação '+(i+1)+' de 4');await geometry(level+' revelation '+i);
-    assert.equal(await page.locator('.focus-main .visual-token').count(),0);
+    assert.equal(await page.locator('.focus-main .visual-token').count(),2);
+    assert.match(await page.locator('.focus-main .visual-map').getAttribute('aria-label'),/Imagem mental/);
     const k=order[i];await click('[data-answer="'+k+'"][data-value="'+(i===0?1-expected[k]:expected[k])+'"]');
     if(i===0){await click('[data-action=deduction-back]');await waitStep('Revelação 1 de 4');await click('[data-answer="role"][data-value="'+(1-expected.role)+'"]');}
   }
@@ -97,7 +104,12 @@ const order=['role','together','first','second'];
  await setRun('solo','hidden','solo:001:0',{memory:true});
  assert.equal(await page.locator('[data-action=focus-history]').count(),0);
  await click('[data-action=focus-options]');await click('[data-level=guided]');await click('.focus-sheet-head button');
- assert(await page.locator('[data-action=normalize]').count()>0);
+ assert.equal(await page.locator('[data-action=normalize]').count(),0);
+ assert.equal(await page.locator('[data-action=next-question]').count(),1);
+ await click('[data-action=focus-options]');await click('[data-toggle=showMental]');await click('.focus-sheet-head button');
+ assert.equal(await page.locator('.focus-main .visual-token').count(),0);
+ await click('[data-action=focus-options]');await click('[data-toggle=showMental]');await click('[data-toggle=soloCount]');await click('.focus-sheet-head button');
+ assert.equal(await page.locator('.focus-main .visual-token').count(),1);
  await click('[data-action=pause]');await click('[data-action=resume]');await waitStep('Pergunta 1 de 3');
  // Check small/large phone viewport geometry with long object/participant names, and dark theme.
  for(const size of [{width:320,height:568},{width:375,height:620},{width:390,height:700},{width:428,height:800},{width:430,height:932}]){
