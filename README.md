@@ -12,16 +12,20 @@ O aplicativo é estático, sem APIs, dependências ou servidor pago. Publique a 
 - Uma pessoa, 8 combinações (4 distribuições × 2 perfis)
 - Tutorial guiado interativo, auxílio sob demanda e treino sem dicas
 - Roteiro de apresentação e dicas independentes da matemática
+- Interface de foco: uma decisão por tela, avanço automático com correção guiada, dicas e histórico sob demanda, controles fixos e revelações em sequência
 - Mapa visual de memória, com os punhos suspensos ou os participantes e animação da inversão das posições
 - Revisão adaptativa individual por cenário e famílias de erros, com intervalo mínimo de um exercício antes da repetição de um erro
 - Estatísticas, backup de progresso e preferências locais
 
 ## Versionamento
 
-A versão atual é 1.0.3. Ao publicar nova versão, alinhe a constante VERSION em `app.js` e `sw.js`, os parâmetros `v` em `index.html` e `manifest.webmanifest` e a versão em `version.json`. A consulta sem cache é feita apenas na abertura real do JS e por comando manual; voltar do segundo plano não dispara a verificação. O service worker oferece fallback offline sem apagar os dados do usuário
+A versão atual é 1.0.4. Ao publicar nova versão, alinhe a constante VERSION em `app.js` e `sw.js`, os parâmetros `v` em `index.html` e `manifest.webmanifest` e a versão em `version.json`. A consulta sem cache é feita apenas na abertura real do JS e por comando manual; voltar do segundo plano não dispara a verificação. O service worker oferece fallback offline sem apagar os dados do usuário
 
 ## Testes
 
 `node tests/engine.test.cjs`
 
 Os testes verificam exaustivamente as 72 combinações, as quatro revelações, o intervalo de revisão, as prioridades de erros, a persistência por serialização e a comparação de versões
+
+
+`node tests/focus.test.cjs` verifica os 216 fluxos de treinamento nos três níveis, retomada, mudança de assistência, correção e persistência. Para inspeção visual em tamanhos móveis, use `tests/viewport.html` (sem salvar dados). O teste opcional `tests/focus-browser.test.cjs` usa Playwright com um navegador instalado e servidor local (APP_URL).
