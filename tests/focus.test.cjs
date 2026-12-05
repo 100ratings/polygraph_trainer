@@ -5,18 +5,23 @@ const fs=require('node:fs');const vm=require('node:vm');const path=require('node
 const P=require('../engine.js');
 const source=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
 const order=['role','together','first','second'];
-function fixture(initial=null,withSpeech=false){
- let store=initial?JSON.stringify(initial):null,seq=0;const spoken=[];let cancellations=0;const timers=new Map();const screen={innerHTML:'',dataset:{}};const classes=new Set();
+function fixture(initial=null,withSpeech=false,withRecorded=false){
+ let store=initial?JSON.stringify(initial):null,seq=0;const spoken=[],played=[];let media=null,cancellations=0;const timers=new Map();const screen={innerHTML:'',dataset:{}};const classes=new Set();
  const nil={textContent:'',classList:{add(){},remove(){}},setAttribute(){},focus(){}};
  const body={classList:{toggle(k,v){if(v)classes.add(k);else classes.delete(k);}}};
  const document={body,documentElement:{dataset:{}},querySelector(s){return s==='#screen'?screen:s==='#toast'?nil:null;},querySelectorAll(){return [];},addEventListener(){},activeElement:null};
- const ctx={document,localStorage:{getItem(){return store;},setItem(_,v){store=v;}},navigator:{},matchMedia:()=>({matches:false}),Polygraph:P,Date,URL,location:{href:'https://example.test/polygraph/',protocol:'https:',replace(){}},fetch:async()=>({ok:true,json:async()=>({version:'1.0.7'})}),scrollTo(){},setTimeout(fn){timers.set(++seq,fn);return seq;},clearTimeout(n){timers.delete(n);},console};
+ const ctx={document,localStorage:{getItem(){return store;},setItem(_,v){store=v;}},navigator:{},matchMedia:()=>({matches:false}),Polygraph:P,Date,URL,location:{href:'https://example.test/polygraph/',protocol:'https:',replace(){}},fetch:async()=>({ok:true,json:async()=>({version:'1.0.8'})}),scrollTo(){},setTimeout(fn){timers.set(++seq,fn);return seq;},clearTimeout(n){timers.delete(n);},console};
  if(withSpeech){ctx.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};ctx.speechSynthesis={getVoices:()=>[{lang:"en-US"},{lang:"pt-BR",localService:true}],speak(u){spoken.push(u);},cancel(){cancellations++;}};}
+ if(withRecorded){
+  ctx.Audio=class {constructor(){media=this;}play(){played.push(this.src);return Promise.resolve();}pause(){cancellations++;}};
+  ctx.PolygraphAudio={};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../audio.js'),'utf8'),{window:ctx});
+ }
  ctx.window=ctx;const sandbox=vm.createContext(ctx);vm.runInContext(source,sandbox);
  const run=code=>vm.runInContext(code,sandbox);
  const flush=()=>{const jobs=[...timers.values()];timers.clear();for(const fn of jobs)fn();};
  const set=(mode,level,id,opts={})=>run(`state.mode=${JSON.stringify(mode)};state.settings.level=${JSON.stringify(level)};state.settings.memory=${!!opts.memory};state.settings.soloCount=${!!opts.soloCount};state.settings.showMental=${opts.showMental!==false};state.runs[mode()]=makeRun(${JSON.stringify(id)});state.open=true;focusDialog=null;notice=null;saveRender();`);
- return {run,flush,set,html:()=>screen.innerHTML,data:()=>JSON.parse(store),classes,spoken,cancellations:()=>cancellations};
+ return {run,flush,set,html:()=>screen.innerHTML,data:()=>JSON.parse(store),classes,spoken,cancellations:()=>cancellations,played,finishClip:()=>media?.onended?.(),clips:ctx.PolygraphAudio};
 }
 let count=0;
 for(const mode of P.MODES)for(const c of P.cases[mode]){
@@ -145,3 +150,24 @@ assert.equal(fixture(audio.data(),true).data().settings.audio,'off');
 audio.run("handleAction('pause');setAudio('responses');handleAction('resume')");
 assert.equal(audio.spoken.length,beforeOff+2);
 console.log('OK: áudio em português, respostas originais, nomes, avanço guiado, repetição manual, preferências e silêncio nas deduções');
+
+const rec=fixture(null,false,true);
+assert.equal(Object.keys(rec.clips).length,63);
+for(const clip of Object.values(rec.clips))assert(Buffer.from(clip,'base64').length>1000);
+rec.set('solo','guided','solo:001:0');
+let soloReply=P.getCase('solo','solo:001:0').raw[0]?'sim':'nao';
+rec.run("speakQuestion(true)");
+assert.equal(rec.played.at(-1),'data:audio/mpeg;base64,'+rec.clips['reply:'+soloReply]);
+rec.run("setAudio('full');speakQuestion(true)");
+assert.equal(rec.played.at(-1),'data:audio/mpeg;base64,'+rec.clips['ask:object:moeda']);
+rec.finishClip();assert.equal(rec.played.at(-1),'data:audio/mpeg;base64,'+rec.clips['ask:solo']);
+rec.finishClip();assert.equal(rec.played.at(-1),'data:audio/mpeg;base64,'+rec.clips['reply:'+soloReply]);
+rec.set('duo','guided','duo:101:5');
+rec.run("setAudio('responses');speakQuestion(true)");
+const who=rec.data().runs.duo.names[caseAudio.speakers[0]],rawReply=caseAudio.raw[0]?'sim':'nao';
+assert.equal(rec.played.at(-1),'data:audio/mpeg;base64,'+rec.clips['reply:'+who+':'+rawReply]);
+rec.run("setAudio('off')");let n=rec.played.length;rec.finishClip();rec.run("speakQuestion()");assert.equal(rec.played.length,n);
+const failed=fixture(null,true,true);failed.set('solo','guided','solo:001:0');
+failed.run("speakQuestion(true)");failed.spoken[0].onerror({error:'voice-unavailable'});
+assert.equal(failed.played.at(-1),'data:audio/mpeg;base64,'+failed.clips['reply:'+soloReply]);
+console.log('OK: 63 áudios locais, reprodução sem síntese nativa, perguntas em sequência, nomes e recuperação de erro de voz');

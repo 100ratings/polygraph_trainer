@@ -160,7 +160,7 @@ body.training-focus{overflow:hidden}
 .focus-sheet-content .audio-settings p{font-size:12px;line-height:1.35;margin-top:3px}
 
 /* The train screen fits the available height whenever content and text size permit. */
-@media(max-height:760px) and (max-width:799px){
+@media(max-height:860px) and (max-width:799px){
   body:not(.training-focus) #screen[data-tab=train]{padding-top:14px;padding-bottom:calc(75px + var(--safe-b))}
   .home-intro{margin-bottom:12px}
   .home-intro h1{font-size:clamp(25px,7vw,30px)}
@@ -247,3 +247,5 @@ body.training-focus{overflow:hidden}
   .focus-exercise{--focus-map-height:clamp(165px,45dvh,300px)}
   body:not(.training-focus) #screen[data-tab=train]{padding-top:16px;padding-bottom:74px}
 }
+
+body:not(.training-focus) #screen[data-tab=train]{padding-bottom:calc(74px + var(--safe-b))}

@@ -16,13 +16,13 @@ O aplicativo é estático, sem APIs, dependências ou servidor pago. Publique a 
 - Imagem mental provisória em todos os níveis (opcional nos Ajustes), respostas individuais sem confirmação e contagem individual opcional
 - Mapa visual de memória, com os punhos suspensos ou os participantes e animação da inversão das posições
 - Revisão adaptativa individual por cenário e famílias de erros, com intervalo mínimo de um exercício antes da repetição de um erro
-- Respostas faladas em português via voz do navegador, com reprodução manual e modo opcional de perguntas e respostas
+- Respostas faladas em português via voz de português brasileiro do navegador, com 63 trechos de áudio locais de reserva (gerados pelo sintetizador meSpeak/eSpeak, https://www.masswerk.at/mespeak/), com reprodução manual e modo opcional de perguntas e respostas
 - Layout responsivo de treino, com perguntas e imagem mental lado a lado no desktop e controles acessíveis sem rolagem nas telas habituais
 - Estatísticas, backup de progresso e preferências locais
 
 ## Versionamento
 
-A versão atual é 1.0.7. Ao publicar nova versão, alinhe a constante VERSION em `app.js` e `sw.js`, os parâmetros `v` em `index.html` e `manifest.webmanifest` e a versão em `version.json`. A consulta sem cache é feita apenas na abertura real do JS e por comando manual; voltar do segundo plano não dispara a verificação. O service worker oferece fallback offline sem apagar os dados do usuário
+A versão atual é 1.0.8. Ao publicar nova versão, alinhe a constante VERSION em `app.js` e `sw.js`, os parâmetros `v` em `index.html` e `manifest.webmanifest` e a versão em `version.json`. A consulta sem cache é feita apenas na abertura real do JS e por comando manual; voltar do segundo plano não dispara a verificação. O service worker oferece fallback offline sem apagar os dados do usuário
 
 ## Testes
 

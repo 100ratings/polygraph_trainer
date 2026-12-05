@@ -1,6 +1,6 @@
-/* Polygraph Trainer v1.0.7 */
+/* Polygraph Trainer v1.0.8 */
 'use strict';
-const VERSION='1.0.7';
+const VERSION='1.0.8';
 const P=window.Polygraph;
 const STORAGE='polygraph-trainer-v1';
 const $=s=>document.querySelector(s);
@@ -41,35 +41,65 @@ function speaker(i){return run().names[scenario().speakers[i]];}
 // The browser supplies the voice; no recording, microphone or external API is needed.
 let speechSerial=0;
 let activeUtterance=null;
+let recordedPlayer=null;
 let audioWarned=false;
 function speechAvailable(){return !!window.speechSynthesis&&typeof window.SpeechSynthesisUtterance==='function';}
 function stopSpeech(){
   speechSerial++;
   if(activeUtterance&&speechAvailable())try{window.speechSynthesis.cancel();}catch(_){}
   activeUtterance=null;
+  if(recordedPlayer){recordedPlayer.onended=null;recordedPlayer.onerror=null;try{recordedPlayer.pause();}catch(_){}}
 }
 function speechUnavailable(manual){
-  if(manual||!audioWarned){audioWarned=true;toast('Áudio indisponível neste navegador. Verifique a voz e o volume do dispositivo');}
+  if(manual||!audioWarned){audioWarned=true;toast('Não foi possível reproduzir o áudio. Verifique o volume e toque em ouvir novamente');}
+}
+function recordedKeys(){
+  const i=run().q,reply=scenario().raw[i]?'sim':'nao';
+  const answer='reply:'+(isDuo()?speaker(i)+':':'')+reply;
+  if(state.settings.audio!=='full')return [answer];
+  const questionKeys=i===2?['ask:together:'+mode()]:['ask:object:'+run().objects[i].name,isDuo()?'ask:duo:'+run().names[0]:'ask:solo'];
+  return [...questionKeys,answer];
+}
+function playRecorded(keys,serial,manual){
+  if(serial!==speechSerial)return;
+  const clips=window.PolygraphAudio;
+  if(typeof window.Audio!=='function'||!clips||!keys.every(k=>clips[k])){speechUnavailable(manual);return;}
+  try{
+    const player=recordedPlayer||(recordedPlayer=new window.Audio());
+    player.preload='auto';
+    let index=0;
+    const fail=()=>{if(serial===speechSerial){player.onended=null;player.onerror=null;speechUnavailable(manual);}};
+    const play=()=>{
+      if(serial!==speechSerial)return;
+      if(index>=keys.length){player.onended=null;player.onerror=null;return;}
+      player.src='data:audio/mpeg;base64,'+clips[keys[index++]];
+      player.onended=play;player.onerror=fail;
+      try{const promise=player.play();if(promise&&typeof promise.catch==='function')promise.catch(fail);}catch(_){fail();}
+    };
+    play();
+  }catch(_){speechUnavailable(manual);}
 }
 function speakQuestion(manual=false){
   if(!isFocused()||run()?.stage!=='questions'||focusDialog||(!manual&&state.settings.audio==='off'))return;
   stopSpeech();
-  if(!speechAvailable()){speechUnavailable(manual);return;}
   const i=run().q,c=scenario(),reply=c.raw[i]?'Sim':'Não';
   const answer=isDuo()?speaker(i)+' respondeu: '+reply:reply;
   const phrase=state.settings.audio==='full'?question(i)+' '+answer:answer;
-  const serial=speechSerial;
+  const serial=speechSerial,keys=recordedKeys();
+  const fallback=()=>playRecorded(keys,serial,manual);
+  if(!speechAvailable()){fallback();return;}
   try{
-    const synth=window.speechSynthesis,utterance=new window.SpeechSynthesisUtterance(phrase);
-    utterance.lang='pt-BR';utterance.rate=.95;
+    const synth=window.speechSynthesis;
     const voices=synth.getVoices();
     const brazilian=voices.find(v=>v.lang.toLowerCase().replace('_','-')==='pt-br'&&v.localService)||voices.find(v=>v.lang.toLowerCase().replace('_','-')==='pt-br');
-    if(brazilian)utterance.voice=brazilian;
+    if(!brazilian){fallback();return;}
+    const utterance=new window.SpeechSynthesisUtterance(phrase);
+    utterance.lang='pt-BR';utterance.rate=.95;utterance.voice=brazilian;
     utterance.onend=()=>{if(serial===speechSerial)activeUtterance=null;};
-    utterance.onerror=e=>{if(serial!==speechSerial)return;activeUtterance=null;if(!['canceled','interrupted'].includes(e.error))speechUnavailable(manual);};
+    utterance.onerror=e=>{if(serial!==speechSerial)return;activeUtterance=null;if(!['canceled','interrupted'].includes(e.error))fallback();};
     activeUtterance=utterance;
     synth.speak(utterance);
-  }catch(_){activeUtterance=null;speechUnavailable(manual);}
+  }catch(_){activeUtterance=null;fallback();}
 }
 function setAudio(value){
   if(!Object.hasOwn(audioModes,value))return;

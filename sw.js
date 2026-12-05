@@ -1,8 +1,8 @@
 'use strict';
-const VERSION='1.0.7';
+const VERSION='1.0.8';
 const CACHE='polygraph-trainer-assets-'+VERSION;
 const BASE=new URL('./',self.location.href);
-const ASSETS=['./index.html','./styles.css?v='+VERSION,'./engine.js?v='+VERSION,'./app.js?v='+VERSION,'./manifest.webmanifest?v='+VERSION,'./icons/icon.svg?v='+VERSION,'./icons/icon-180.png?v='+VERSION,'./icons/icon-192.png?v='+VERSION,'./icons/icon-512.png?v='+VERSION,'./visuals/fist-right.webp?v='+VERSION,'./visuals/fist-left.webp?v='+VERSION,'./visuals/coin.webp?v='+VERSION,'./visuals/ring.webp?v='+VERSION];
+const ASSETS=['./index.html','./styles.css?v='+VERSION,'./engine.js?v='+VERSION,'./app.js?v='+VERSION,'./audio.js?v='+VERSION,'./manifest.webmanifest?v='+VERSION,'./icons/icon.svg?v='+VERSION,'./icons/icon-180.png?v='+VERSION,'./icons/icon-192.png?v='+VERSION,'./icons/icon-512.png?v='+VERSION,'./visuals/fist-right.webp?v='+VERSION,'./visuals/fist-left.webp?v='+VERSION,'./visuals/coin.webp?v='+VERSION,'./visuals/ring.webp?v='+VERSION];
 self.addEventListener('install',event=>{event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(ASSETS.map(path=>new Request(new URL(path,BASE),{cache:'reload'})));await self.skipWaiting();})());});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('polygraph-trainer-assets-')&&key!==CACHE)await caches.delete(key);await self.clients.claim();})());});
 self.addEventListener('fetch',event=>{
