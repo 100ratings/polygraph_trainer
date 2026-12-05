@@ -6,22 +6,23 @@ const P=require('../engine.js');
 const source=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
 const order=['role','together','first','second'];
 function fixture(initial=null,withSpeech=false,withRecorded=false){
- let store=initial?JSON.stringify(initial):null,seq=0;const spoken=[],played=[];let media=null,cancellations=0;const timers=new Map();const screen={innerHTML:'',dataset:{}};const classes=new Set();
+ let store=initial?JSON.stringify(initial):null,seq=0;const spoken=[],played=[],delays=[];let media=null,cancellations=0;const timers=new Map();const screen={innerHTML:'',dataset:{}};const classes=new Set();
  const nil={textContent:'',classList:{add(){},remove(){}},setAttribute(){},focus(){}};
  const body={classList:{toggle(k,v){if(v)classes.add(k);else classes.delete(k);}}};
  const document={body,documentElement:{dataset:{}},querySelector(s){return s==='#screen'?screen:s==='#toast'?nil:null;},querySelectorAll(){return [];},addEventListener(){},activeElement:null};
- const ctx={document,localStorage:{getItem(){return store;},setItem(_,v){store=v;}},navigator:{},matchMedia:()=>({matches:false}),Polygraph:P,Date,URL,location:{href:'https://example.test/polygraph/',protocol:'https:',replace(){}},fetch:async()=>({ok:true,json:async()=>({version:'1.0.8'})}),scrollTo(){},setTimeout(fn){timers.set(++seq,fn);return seq;},clearTimeout(n){timers.delete(n);},console};
+ const ctx={document,localStorage:{getItem(){return store;},setItem(_,v){store=v;}},navigator:{},matchMedia:()=>({matches:false}),Polygraph:P,Date,URL,location:{href:'https://example.test/polygraph/',protocol:'https:',replace(){}},fetch:async()=>({ok:true,json:async()=>({version:'1.0.9'})}),scrollTo(){},setTimeout(fn,delay){delays.push(delay);timers.set(++seq,fn);return seq;},clearTimeout(n){timers.delete(n);},console};
  if(withSpeech){ctx.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};ctx.speechSynthesis={getVoices:()=>[{lang:"en-US"},{lang:"pt-BR",localService:true}],speak(u){spoken.push(u);},cancel(){cancellations++;}};}
  if(withRecorded){
   ctx.Audio=class {constructor(){media=this;}play(){played.push(this.src);return Promise.resolve();}pause(){cancellations++;}};
   ctx.PolygraphAudio={};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../audio.js'),'utf8'),{window:ctx});
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../auditory-audio.js'),'utf8'),{window:ctx});
  }
  ctx.window=ctx;const sandbox=vm.createContext(ctx);vm.runInContext(source,sandbox);
  const run=code=>vm.runInContext(code,sandbox);
  const flush=()=>{const jobs=[...timers.values()];timers.clear();for(const fn of jobs)fn();};
  const set=(mode,level,id,opts={})=>run(`state.mode=${JSON.stringify(mode)};state.settings.level=${JSON.stringify(level)};state.settings.memory=${!!opts.memory};state.settings.soloCount=${!!opts.soloCount};state.settings.showMental=${opts.showMental!==false};state.runs[mode()]=makeRun(${JSON.stringify(id)});state.open=true;focusDialog=null;notice=null;saveRender();`);
- return {run,flush,set,html:()=>screen.innerHTML,data:()=>JSON.parse(store),classes,spoken,cancellations:()=>cancellations,played,finishClip:()=>media?.onended?.(),clips:ctx.PolygraphAudio};
+ return {run,flush,set,html:()=>screen.innerHTML,data:()=>JSON.parse(store),classes,spoken,cancellations:()=>cancellations,played,delays,finishClip:()=>media?.onended?.(),clips:ctx.PolygraphAudio,auditoryClips:ctx.PolygraphAuditoryAudio};
 }
 let count=0;
 for(const mode of P.MODES)for(const c of P.cases[mode]){
@@ -171,3 +172,67 @@ const failed=fixture(null,true,true);failed.set('solo','guided','solo:001:0');
 failed.run("speakQuestion(true)");failed.spoken[0].onerror({error:'voice-unavailable'});
 assert.equal(failed.played.at(-1),'data:audio/mpeg;base64,'+failed.clips['reply:'+soloReply]);
 console.log('OK: 63 áudios locais, reprodução sem síntese nativa, perguntas em sequência, nomes e recuperação de erro de voz');
+
+// Listening module: all 72 scenarios, raw replies only, one confirmation, 16 error masks.
+const setListening=(t,mode,id,interval=2)=>t.run(`state.mode=${JSON.stringify(mode)};state.exercise='auditory';state.settings.auditoryInterval=${interval};state.runs[mode()]=makeRun(${JSON.stringify(id)});state.auditoryRuns[mode()]=makeRun(${JSON.stringify(id)});run().stage='listen';run().heard=false;run().usedHint=false;state.open=true;saveRender();`);
+const completeListening=(t)=>{
+ const count=t.run('auditoryEntries().length');
+ for(let i=0;i<count;i++){t.finishClip();t.flush();}
+};
+let checkedAuditory=0;
+for(const mode of P.MODES)for(const c of P.cases[mode]){
+ const t=fixture(null,false,true);setListening(t,mode,c.id);
+ const r=()=>t.data().auditoryRuns[mode],normalBefore=JSON.stringify(t.data().runs[mode]);
+ assert(!t.html().includes('raw-response'));assert(!t.html().includes('data-auditory-answer'));assert(!t.html().includes('visual-token '));
+ const expected=P.compareAnswer(c,{}).expected;
+ const entries=JSON.parse(JSON.stringify(t.run('auditoryEntries()')));
+ const replies=entries.filter(e=>e.step);
+ assert.deepEqual(replies.map(x=>x.step),[1,2,3]);assert.deepEqual(replies.map(x=>x.gap),[2,2,0]);
+ const expectedKeys=c.raw.map((b,i)=>'reply:'+(mode==='duo'?r().names[c.speakers[i]]+':':'')+(b?'sim':'nao'));
+ assert.deepEqual(replies.map(x=>x.key),expectedKeys);
+ if(mode==='duo')assert.deepEqual(entries.slice(0,2).map(x=>x.key),['ref:A:'+r().names[0],'ref:B:'+r().names[1]]);
+ t.run("playAuditorySequence()");assert(t.html().includes('Pausar áudio'));assert(!t.html().includes('data-auditory-answer'));
+ completeListening(t);
+ assert.equal(r().stage,'audio-answer');assert(r().heard);
+ assert(t.html().includes('Confirmar respostas'));assert(!t.html().includes('visual-token '));
+ assert.equal((t.html().match(/data-auditory-answer=/g)||[]).length,8);
+ t.run('submitAuditory()');assert.equal(t.data().progress[mode].round,0);
+ for(let i=0;i<order.length;i++){const k=order[i],v=i===0?1-expected[k]:expected[k];t.run(`chooseAuditory('${k}',${v})`);}
+ // Answers remain editable without any intermediate grading.
+ assert.equal(t.data().progress[mode].round,0);assert(!t.html().includes('Ainda não'));assert.equal(r().result,null);
+ t.run(`chooseAuditory('role',${expected.role})`);
+ t.run('submitAuditory()');assert.equal(r().stage,'result');assert.equal(r().result.score,4);assert.equal(t.data().progress[mode].round,1);
+ assert.equal(t.played.at(-1),'data:audio/mpeg;base64,'+t.auditoryClips['result:0']);
+ t.run('submitAuditory()');assert.equal(t.data().progress[mode].round,1);assert.equal(JSON.stringify(t.data().runs[mode]),normalBefore);
+ checkedAuditory++;
+}
+for(let mask=0;mask<16;mask++){
+ const t=fixture(null,false,true),c=P.cases.solo[0];setListening(t,'solo',c.id,1);
+ t.run("playAuditorySequence()");completeListening(t);
+ const expected=P.compareAnswer(c,{}).expected;
+ for(let i=0;i<4;i++){const k=order[i];t.run(`chooseAuditory('${k}',${(mask&(1<<i))?1-expected[k]:expected[k]})`);}
+ t.run('submitAuditory()');const r=t.data().auditoryRuns.solo;
+ assert.equal(r.result.score,4-order.filter((_,i)=>mask&(1<<i)).length);
+ const key=mask?'result:fixed:'+mask:'result:0';assert.equal(t.played.at(-1),'data:audio/mpeg;base64,'+t.auditoryClips[key]);
+}
+const u=fixture(null,false,true);setListening(u,'duo',P.cases.duo[0].id,3);u.run("state.settings.audio='off';playAuditorySequence()");
+assert.equal(u.run('auditoryEntries().filter(x=>x.step)[0].gap'),3);
+u.finishClip();u.run("handleAction('pause')");let playCount=u.played.length;u.flush();u.finishClip();assert.equal(u.played.length,playCount);
+const restoredAuditory=fixture(u.data(),false,true);
+assert.equal(restoredAuditory.data().exercise,'auditory');restoredAuditory.run("handleAction('resume')");completeListening(restoredAuditory);
+assert.equal(restoredAuditory.data().auditoryRuns.duo.stage,'audio-answer');
+restoredAuditory.run("chooseAuditory('role',1);playAuditorySequence()");completeListening(restoredAuditory);
+assert.equal(restoredAuditory.data().auditoryRuns.duo.answers.role,1);
+restoredAuditory.run("toggleSetting('auditoryMental')");assert(restoredAuditory.html().includes('visual-token '));assert(restoredAuditory.data().auditoryRuns.duo.usedHint);
+restoredAuditory.run("toggleSetting('auditoryMental')");assert(!restoredAuditory.html().includes('visual-token '));
+restoredAuditory.run("handleAction('pause');state.exercise='standard';state.open=true;saveRender()");
+assert(restoredAuditory.html().includes('Pergunta 1 de 3'));
+const varied=fixture(null,false,true);setListening(varied,'solo',P.cases.solo[0].id);
+varied.run("run().objects=[objects[3],objects[8]];saveRender()");
+assert.deepEqual(JSON.parse(JSON.stringify(varied.run('auditoryEntries().slice(0,2).map(x=>x.key)'))),['object:1:clipe','object:2:cartão']);
+varied.run('playAuditorySequence()');completeListening(varied);
+const expectedVar=P.compareAnswer(P.cases.solo[0],{}).expected;
+for(let i=0;i<4;i++){const k=order[i];varied.run(`chooseAuditory('${k}',${i===2?1-expectedVar[k]:expectedVar[k]})`);}
+varied.run('submitAuditory()');assert.equal(varied.played.at(-1),'data:audio/mpeg;base64,'+varied.auditoryClips['result:varied:4']);
+assert.equal(Object.keys(varied.auditoryClips).length,80);
+console.log('OK: '+checkedAuditory+' cenários auditivos, 16 máscaras de erro, respostas em bloco, pausa/repetição, resultado falado, imagem opcional, sessões independentes e objetos variados');

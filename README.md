@@ -18,11 +18,12 @@ O aplicativo é estático, sem APIs, dependências ou servidor pago. Publique a 
 - Revisão adaptativa individual por cenário e famílias de erros, com intervalo mínimo de um exercício antes da repetição de um erro
 - Respostas faladas em português via voz de português brasileiro do navegador, com 63 trechos de áudio locais de reserva (gerados pelo sintetizador meSpeak/eSpeak, https://www.masswerk.at/mespeak/), com reprodução manual e modo opcional de perguntas e respostas
 - Layout responsivo de treino, com perguntas e imagem mental lado a lado no desktop e controles acessíveis sem rolagem nas telas habituais
+- Treino auditivo independente: três respostas em sequência com intervalo de 1, 2 ou 3 segundos, imagem mental opcional (desligada por padrão), uma única confirmação das quatro deduções e feedback falado, com nomes de referência e locuções locais
 - Estatísticas, backup de progresso e preferências locais
 
 ## Versionamento
 
-A versão atual é 1.0.8. Ao publicar nova versão, alinhe a constante VERSION em `app.js` e `sw.js`, os parâmetros `v` em `index.html` e `manifest.webmanifest` e a versão em `version.json`. A consulta sem cache é feita apenas na abertura real do JS e por comando manual; voltar do segundo plano não dispara a verificação. O service worker oferece fallback offline sem apagar os dados do usuário
+A versão atual é 1.0.9. Ao publicar nova versão, alinhe a constante VERSION em `app.js` e `sw.js`, os parâmetros `v` em `index.html` e `manifest.webmanifest` e a versão em `version.json`. A consulta sem cache é feita apenas na abertura real do JS e por comando manual; voltar do segundo plano não dispara a verificação. O service worker oferece fallback offline sem apagar os dados do usuário
 
 ## Testes
 
