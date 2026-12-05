@@ -1,6 +1,6 @@
-/* Polygraph Trainer v1.0.9 */
+/* Polygraph Trainer v1.0.10 */
 'use strict';
-const VERSION='1.0.9';
+const VERSION='1.0.10';
 const P=window.Polygraph;
 const STORAGE='polygraph-trainer-v1';
 const $=s=>document.querySelector(s);
@@ -14,10 +14,10 @@ const levelDescriptions={guided:'Pratique cada passo do raciocínio com orienta�
 const objects=[{article:'a',name:'moeda'},{article:'o',name:'anel'},{article:'a',name:'chave'},{article:'o',name:'clipe'},{article:'a',name:'tampa'},{article:'o',name:'botão'},{article:'a',name:'borracha'},{article:'o',name:'palito'},{article:'o',name:'cartão'},{article:'o',name:'saquinho de açúcar'}];
 const names=['Pedro','Mariana','Lucas','Camila','Beatriz','Rafael','Felipe','Sofia','Daniel','Helena','Bruno','Clara','João','Isabela','Gabriel','Laura'];
 const audioModes={responses:'Só respostas',full:'Perguntas e respostas',off:'Desativado'};
-const defaultSettings={audio:'responses',auditoryInterval:2,auditoryMental:false,theme:'system',level:'guided',presentation:true,haptics:true,variety:false,memory:false,soloCount:false,showMental:true};
+const defaultSettings={audio:'responses',voice:'auto',auditoryInterval:2,auditoryMental:false,theme:'system',level:'guided',presentation:true,haptics:true,variety:false,memory:false,soloCount:false,showMental:true};
 const initial=()=>({schema:1,mode:'duo',exercise:'standard',settings:{...defaultSettings},progress:P.emptyProgress(),runs:{duo:null,solo:null},auditoryRuns:{duo:null,solo:null},open:false});
 let storageOK=true;
-function load(){try{const obj=JSON.parse(localStorage.getItem(STORAGE)||'null');if(!obj||obj.schema!==1)return initial();const base=initial();base.mode=P.MODES.includes(obj.mode)?obj.mode:'duo';base.exercise=obj.exercise==='auditory'?'auditory':'standard';base.settings={...base.settings,...obj.settings};if(![1,2,3].includes(base.settings.auditoryInterval))base.settings.auditoryInterval=2;base.settings.auditoryMental=base.settings.auditoryMental===true;if(!Object.hasOwn(audioModes,base.settings.audio))base.settings.audio='responses';if(!P.HINTS.includes(base.settings.level))base.settings.level='guided';for(const m of P.MODES){const md=obj.progress?.[m];if(md&&typeof md.round==='number'&&md.records&&md.families&&Array.isArray(md.history))base.progress[m]=md;const r=obj.runs?.[m];if(r&&P.getCase(m,r.id)&&Array.isArray(r.names)&&Array.isArray(r.objects)&&Array.isArray(r.normal)&&['questions','count','role','visual','deduce','result'].includes(r.stage)){if(m==='solo'&&r.stage==='count'&&!base.settings.soloCount)r.stage='role';base.runs[m]=r;}const a=obj.auditoryRuns?.[m];if(a&&P.getCase(m,a.id)&&Array.isArray(a.names)&&Array.isArray(a.objects)&&Array.isArray(a.normal)&&a.answers&&['listen','audio-answer','result'].includes(a.stage)&& (a.stage!=='result'||a.result)){base.auditoryRuns[m]=a;}}base.open=Boolean(obj.open&&(base.exercise==='auditory'?base.auditoryRuns:base.runs)[base.mode]);return base;}catch(e){storageOK=false;return initial();}}
+function load(){try{const obj=JSON.parse(localStorage.getItem(STORAGE)||'null');if(!obj||obj.schema!==1)return initial();const base=initial();base.mode=P.MODES.includes(obj.mode)?obj.mode:'duo';base.exercise=obj.exercise==='auditory'?'auditory':'standard';base.settings={...base.settings,...obj.settings};if(![1,2,3].includes(base.settings.auditoryInterval))base.settings.auditoryInterval=2;base.settings.auditoryMental=base.settings.auditoryMental===true;if(typeof base.settings.voice!=='string')base.settings.voice='auto';if(!Object.hasOwn(audioModes,base.settings.audio))base.settings.audio='responses';if(!P.HINTS.includes(base.settings.level))base.settings.level='guided';for(const m of P.MODES){const md=obj.progress?.[m];if(md&&typeof md.round==='number'&&md.records&&md.families&&Array.isArray(md.history))base.progress[m]=md;const r=obj.runs?.[m];if(r&&P.getCase(m,r.id)&&Array.isArray(r.names)&&Array.isArray(r.objects)&&Array.isArray(r.normal)&&['questions','count','role','visual','deduce','result'].includes(r.stage)){if(m==='solo'&&r.stage==='count'&&!base.settings.soloCount)r.stage='role';base.runs[m]=r;}const a=obj.auditoryRuns?.[m];if(a&&P.getCase(m,a.id)&&Array.isArray(a.names)&&Array.isArray(a.objects)&&Array.isArray(a.normal)&&a.answers&&['listen','audio-answer','result'].includes(a.stage)&& (a.stage!=='result'||a.result)){base.auditoryRuns[m]=a;}}base.open=Boolean(obj.open&&(base.exercise==='auditory'?base.auditoryRuns:base.runs)[base.mode]);return base;}catch(e){storageOK=false;return initial();}}
 let state=load();let tab='train';let notice=null;let toastTimer;let remoteVersion=null;let versionStatus='Verificando…';let checking=false;let updateReloading=false;let learnTab='method';let renderCount=0;
 function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(state));storageOK=true;}catch(e){storageOK=false;}}
 function buzz(long=false){if(state.settings.haptics&&typeof navigator.vibrate==='function')try{navigator.vibrate(long?[30,30,30]:12);}catch(_){}}
@@ -46,6 +46,42 @@ let activeUtterance=null;
 let recordedPlayer=null;
 let audioWarned=false;
 function speechAvailable(){return !!window.speechSynthesis&&typeof window.SpeechSynthesisUtterance==='function';}
+// Prefer Luciana (premium/enhanced, when exposed by the operating system).
+// Other Brazilian Portuguese voices remain selectable, without a paid API.
+function voiceId(v){return v.voiceURI||v.name||v.lang;}
+function voiceRank(v){
+  const label=(v.name||'')+' '+(v.voiceURI||'');
+  return (/luciana/i.test(label)?100:0)+(v.localService?20:0)+(/premium|superior/i.test(label)?8:/enhanced|aprimorada|aprimorado/i.test(label)?4:0)+(v.default?1:0);
+}
+function brazilianVoices(){
+  if(!speechAvailable())return [];
+  try{return Array.from(window.speechSynthesis.getVoices()).filter(v=>String(v.lang).toLowerCase().replace('_','-')==='pt-br').sort((a,b)=>voiceRank(b)-voiceRank(a));}catch(_){return [];}
+}
+function selectedVoice(voices=brazilianVoices()){
+  return voices.find(v=>state.settings.voice!=='auto'&&voiceId(v)===state.settings.voice)||voices[0];
+}
+function nativeUtterance(text,voice){
+  const u=new window.SpeechSynthesisUtterance(text);
+  u.lang='pt-BR';u.rate=.95;u.voice=voice;
+  return u;
+}
+function voiceControl(){
+  const voices=brazilianVoices(),picked=selectedVoice(voices);
+  const chosen=voices.some(v=>voiceId(v)===state.settings.voice)?state.settings.voice:'auto';
+  const info=picked?'Em uso: '+(picked.name||'Português (Brasil)'):'Nenhuma voz brasileira disponível no navegador; áudio de reserva';
+  return `<div class="settings-row audio-settings"><div><label for="speech-voice"><b>Voz do treinamento</b></label><p>${esc(info)}</p></div><select id="speech-voice" data-voice aria-label="Voz do treinamento"><option value="auto" ${chosen==='auto'?'selected':''}>Automática (Luciana)</option>${voices.map(v=>`<option value="${esc(voiceId(v))}" ${chosen===voiceId(v)?'selected':''}>${esc(v.name||v.lang)}</option>`).join('')}</select></div>${pressBtn('preview-voice',icon('volume')+' Ouvir amostra','btn full small-btn',picked?'':'disabled')}`;
+}
+function previewVoice(){
+  stopSpeech();
+  const voice=selectedVoice(),serial=speechSerial;
+  if(!voice){toast('Nenhuma voz em português brasileiro disponível neste navegador');return;}
+  try{
+    const u=nativeUtterance('Não. Sim. Não. Você acertou as quatro respostas.',voice);
+    u.onend=()=>{if(serial===speechSerial)activeUtterance=null;};
+    u.onerror=e=>{if(serial===speechSerial){activeUtterance=null;if(!['canceled','interrupted'].includes(e.error))toast('Não foi possível ouvir esta voz');}};
+    activeUtterance=u;window.speechSynthesis.speak(u);
+  }catch(_){activeUtterance=null;toast('Não foi possível ouvir esta voz');}
+}
 function stopSpeech(){
   speechSerial++;
   stopAuditoryPlayback();
@@ -93,11 +129,9 @@ function speakQuestion(manual=false){
   if(!speechAvailable()){fallback();return;}
   try{
     const synth=window.speechSynthesis;
-    const voices=synth.getVoices();
-    const brazilian=voices.find(v=>v.lang.toLowerCase().replace('_','-')==='pt-br'&&v.localService)||voices.find(v=>v.lang.toLowerCase().replace('_','-')==='pt-br');
+    const brazilian=selectedVoice();
     if(!brazilian){fallback();return;}
-    const utterance=new window.SpeechSynthesisUtterance(phrase);
-    utterance.lang='pt-BR';utterance.rate=.95;utterance.voice=brazilian;
+    const utterance=nativeUtterance(phrase,brazilian);
     utterance.onend=()=>{if(serial===speechSerial)activeUtterance=null;};
     utterance.onerror=e=>{if(serial!==speechSerial)return;activeUtterance=null;if(!['canceled','interrupted'].includes(e.error))fallback();};
     activeUtterance=utterance;
@@ -111,7 +145,7 @@ function setAudio(value){
 function audioControl(id='audio'){
   return `<div class="settings-row audio-settings"><div><label for="${id}"><b>Áudio do exercício</b></label><p>Ouça as respostas em português, sem receber dicas extras</p></div><select id="${id}" data-audio aria-label="Áudio do exercício">${Object.entries(audioModes).map(([k,label])=>`<option value="${k}" ${state.settings.audio===k?'selected':''}>${label}</option>`).join('')}</select></div>`;
 }
-// The listening trainer builds one local audio buffer, with real silence between replies.
+// Use native speech first; the local audio buffer remains the offline fallback.
 let auditoryContext=null,auditorySource=null,auditoryTimers=[],auditoryPlaying=false,auditoryProgress=0;
 let auditoryDecoded=new Map();
 function stopAuditoryPlayback(){
@@ -123,9 +157,9 @@ function auditoryClip(key){return window.PolygraphAuditoryAudio?.[key]||window.P
 function replyKey(i){const reply=scenario().raw[i]?'sim':'nao';return 'reply:'+(isDuo()?speaker(i)+':':'')+reply;}
 function auditoryEntries(){
   const r=run(),pause=state.settings.auditoryInterval,items=[];
-  if(isDuo())items.push({key:'ref:A:'+r.names[0],gap:.25},{key:'ref:B:'+r.names[1],gap:.5});
-  if(r.objects[0].name!=='moeda'||r.objects[1].name!=='anel')items.push({key:'object:1:'+r.objects[0].name,gap:.25},{key:'object:2:'+r.objects[1].name,gap:.5});
-  for(let i=0;i<3;i++)items.push({key:replyKey(i),gap:i<2?pause:0,step:i+1});
+  if(isDuo())items.push({key:'ref:A:'+r.names[0],text:'Participante A: '+r.names[0],gap:.25},{key:'ref:B:'+r.names[1],text:'Participante B: '+r.names[1],gap:.5});
+  if(r.objects[0].name!=='moeda'||r.objects[1].name!=='anel')items.push({key:'object:1:'+r.objects[0].name,text:'Primeiro objeto: '+r.objects[0].name,gap:.25},{key:'object:2:'+r.objects[1].name,text:'Segundo objeto: '+r.objects[1].name,gap:.5});
+  for(let i=0;i<3;i++){const reply=scenario().raw[i]?'Sim':'Não';items.push({key:replyKey(i),text:isDuo()?speaker(i)+' respondeu: '+reply:reply,gap:i<2?pause:0,step:i+1});}
   return items;
 }
 function auditoryProgressAt(serial,step){
@@ -188,13 +222,55 @@ function playAuditoryClips(items,onComplete,onFailure){
     }).catch(()=>{if(!valid())return;if(auditorySource){auditorySource.onended=null;try{auditorySource.stop();}catch(_){}auditorySource=null;}mediaFallback();});
   }catch(_){mediaFallback();}
 }
+// Wait for the real end of each utterance before counting the configured pause.
+function playAuditoryVoice(items,onComplete,onFailure){
+  const voice=selectedVoice();
+  if(!voice){playAuditoryClips(items,onComplete,onFailure);return;}
+  const serial=speechSerial;
+  let index=0,ended=false,watchdog=null;
+  const valid=()=>!ended&&serial===speechSerial;
+  const clearWatchdog=()=>{clearTimeout(watchdog);watchdog=null;};
+  const finish=()=>{if(!valid())return;ended=true;clearWatchdog();activeUtterance=null;stopAuditoryPlayback();onComplete();};
+  const fail=()=>{
+    if(!valid())return;
+    ended=true;clearWatchdog();
+    // Cancel any stuck utterance, then continue from the current reply using the local clip.
+    activeUtterance=null;
+    try{window.speechSynthesis.cancel();}catch(_){}
+    toast('Voz do aparelho indisponível, usando áudio de reserva');
+    playAuditoryClips(items.slice(index),onComplete,onFailure);
+  };
+  const next=()=>{
+    if(!valid())return;
+    if(index>=items.length){finish();return;}
+    const item=items[index];
+    try{
+      const u=nativeUtterance(item.text,voice);
+      let complete=false;
+      u.onstart=()=>{if(valid()&&activeUtterance===u)auditoryProgressAt(serial,item.step);};
+      u.onend=()=>{
+        if(!valid()||complete||activeUtterance!==u)return;
+        complete=true;clearWatchdog();activeUtterance=null;
+        if(item.step&&auditoryProgress!==item.step)auditoryProgressAt(serial,item.step);
+        index++;
+        if(item.gap)auditoryTimers.push(setTimeout(next,item.gap*1000));else next();
+      };
+      u.onerror=()=>{if(!complete&&activeUtterance===u)fail();};
+      activeUtterance=u;
+      watchdog=setTimeout(()=>{if(activeUtterance===u)fail();},15000);
+      auditoryTimers.push(watchdog);
+      window.speechSynthesis.speak(u);
+    }catch(_){fail();}
+  };
+  next();
+}
 function playAuditorySequence(){
   const r=run();
   if(!isAuditory()||!isFocused()||!r||!['listen','audio-answer'].includes(r.stage)||focusDialog)return;
   stopSpeech();r.stage='listen';auditoryPlaying=true;auditoryProgress=0;notice=null;saveRender(true);
   const done=()=>{if(run()!==r||!isFocused())return;r.heard=true;r.stage='audio-answer';if(state.settings.auditoryMental)r.usedHint=true;saveRender(true);};
   const fail=()=>{if(run()===r&&isFocused()){render();toast('Não foi possível reproduzir a sequência, toque para tentar novamente');}};
-  playAuditoryClips(auditoryEntries(),done,fail);
+  playAuditoryVoice(auditoryEntries(),done,fail);
 }
 function auditoryResultKey(r=run()){
   const mask=REVEAL_ORDER.reduce((n,k,i)=>n+(r.result.checks[k]?0:1<<i),0);
@@ -202,11 +278,18 @@ function auditoryResultKey(r=run()){
   const varied=(r.objects[0].name!=='moeda'||r.objects[1].name!=='anel')&&(mask&12);
   return 'result:'+(varied?'varied':'fixed')+':'+mask;
 }
+function auditoryResultText(r=run()){
+  if(r.result.correct)return 'Muito bem! Você acertou as quatro respostas.';
+  const labels={role:isDuo()?'identidade do mentiroso':'perfil psicológico',together:'distribuição dos objetos',first:'posição do primeiro objeto',second:'posição do segundo objeto'};
+  if(r.objects[0].name==='moeda'&&r.objects[1].name==='anel'){labels.first='posição da moeda';labels.second='posição do anel';}
+  const wrong=REVEAL_ORDER.filter(k=>!r.result.checks[k]).map(k=>labels[k]);
+  return 'Você acertou '+r.result.score+' de quatro respostas. Reveja: '+wrong.join(', ')+'.';
+}
 function playAuditoryResult(){
   const r=run();if(!isAuditory()||!isFocused()||r?.stage!=='result'||focusDialog)return;
   stopSpeech();auditoryPlaying=true;render();
   const done=()=>{if(isFocused()&&isAuditory()&&run()===r)render();};
-  playAuditoryClips([{key:auditoryResultKey(r),gap:0}],done,()=>{done();toast('Não foi possível ouvir o resultado, toque para repetir');});
+  playAuditoryVoice([{key:auditoryResultKey(r),text:auditoryResultText(r),gap:0}],done,()=>{done();toast('Não foi possível ouvir o resultado, toque para repetir');});
 }
 function auditoryControl(id='auditory-interval'){
   return `<div class="settings-row auditory-setting"><div><label for="${id}"><b>Intervalo entre respostas</b></label><p>Pausa para raciocinar</p></div><select id="${id}" data-auditory-interval aria-label="Intervalo entre respostas">${[1,2,3].map(v=>`<option value="${v}" ${state.settings.auditoryInterval===v?'selected':''}>${v} s</option>`).join('')}</select></div>${toggle('auditoryMental','Mostrar imagem mental','Opcional no treino auditivo')}`;
@@ -487,7 +570,7 @@ function learn(){return `${title('Aprenda o método','Um guia prático para domi
 function patternLabel(c){const letters=c.speakers.map(i=>i===0?'A':'B').join(' / ');const counts=P.decode(c.raw,c.speakers);return isDuo()?`Respostas ${letters} · ${counts.count} SIM após normalizar`:`${c.raw.map(v=>v?'SIM':'NÃO').join(' · ')}`;}
 function fmtDuration(ms){if(!ms)return '—';const seconds=Math.round(ms/1000);return seconds<60?seconds+' s':Math.floor(seconds/60)+' min '+seconds%60+' s';}
 function stats(){const md=state.progress[mode()],s=P.summarize(md);const cap=P.cases[mode()].length;const hard=Object.entries(md.records).filter(([_,v])=>v.errors>0).sort((a,b)=>(b[1].errors/(b[1].n||1)+b[1].errors*.1)-(a[1].errors/(a[1].n||1)+a[1].errors*.1)).slice(0,5);const revision=Object.entries(md.records).filter(([_,v])=>v.dueRound<=md.round+1||v.dueAt>v.lastAt&&Date.now()>=v.dueAt).length;return `${title('Seu progresso','O treinamento se adapta ao que você precisa reforçar')}${modeSwitch()}<div class="stat-grid"><div class="stat-card"><span>Exercícios</span><strong>${s.n}</strong></div><div class="stat-card"><span>4 revelações certas</span><strong>${s.n?s.accuracy+'%':'—'}</strong></div><div class="stat-card"><span>Sem ajuda e sem erros</span><strong>${s.clean}</strong></div><div class="stat-card"><span>Tempo médio</span><strong>${fmtDuration(s.avgMs)}</strong></div><div class="stat-card"><span>Sequência atual</span><strong>${s.streak}</strong><span>sem ajuda</span></div><div class="stat-card"><span>Melhor sequência</span><strong>${s.best}</strong></div></div><section class="card"><div class="row"><h2 class="no-margin">Combinações praticadas</h2><b>${s.seen}/${cap}</b></div><div class="meter"><div style="width:${s.seen/cap*100}%"></div></div><div class="row"><span class="fine">${s.mastered} dominadas</span><span class="fine">${revision} para revisão</span></div><p class="fine no-margin" style="margin-top:10px">Considerada dominada após acertos consecutivos sem dicas nem erros, com intervalo de revisão maior</p></section><section class="card"><h2>Prioridade de revisão</h2>${hard.length?hard.map(([id,v])=>{const c=P.getCase(mode(),id);return `<div class="rank-row"><div><b>${patternLabel(c)}</b><small>${v.errors} erro(s) em ${v.n} treino(s) · ${v.level>=4?'intervalo maior':'em reforço'}</small></div><span class="badge amber">${Math.round(v.errors/v.n*100)}%</span></div>`;}).join(''):'<div class="empty">'+icon('training')+'<p>Sem erros registrados ainda</p><span class="fine">As combinações mais difíceis aparecerão aqui</span></div>'}<p class="fine no-margin" style="margin-top:12px">O algoritmo aumenta a probabilidade dos cenários em que você errou e de outros que compartilham padrões semelhantes</p></section><section class="card"><h2>Últimos exercícios</h2>${md.history.length?md.history.slice(0,8).map(h=>`<div class="history-row">${icon(h.correct?'check':'x')}<div><b class="small">${h.correct?(h.clean?'Acerto sem auxílio':'Acerto com revisão'):'Em revisão'}</b><div class="fine">${h.checkpointErrors?`${h.checkpointErrors} erro(s) durante o passo a passo`:h.usedHint?'Com dicas':'Sem dicas'}</div></div><span class="time">${fmtDuration(h.ms)}</span></div>`).join(''):'<p class="fine">Comece o primeiro exercício para acompanhar sua evolução</p>'}</section><section class="card"><h2>Como a repetição funciona</h2><p class="small">Errou? O cenário volta com prioridade depois de pelo menos um exercício intermediário. Acertou com apoio? Ele retorna em breve. Acertou sem dicas? O intervalo fica maior conforme seu desempenho, considerando tanto o número de exercícios quanto o tempo transcorrido</p><p class="fine no-margin">Os intervalos são uma estratégia adaptativa inspirada em repetição espaçada, não uma medição clínica da memória</p></section><button class="btn full secondary" data-nav="train">Continuar treinando</button>`;}
-function settings(){return `${title('Ajustes','Personalize a experiência de aprendizagem')}<section class="card"><h2>Treinamento</h2><h3>Auxílio matemático</h3>${levelControl()}<div class="divider"></div>${toggle('presentation','Dicas de apresentação','Mostrar roteiro e orientações de condução')}${toggle('showMental','Mostrar imagem mental','Visualizar a posição dos objetos durante o treinamento')}${toggle('memory','Treino de memória','Ocultar respostas anteriores nos modos assistido e sem dicas')}${toggle('soloCount','Treinar contagem de SIM','Etapa opcional no modo guiado de uma pessoa')}${toggle('variety','Variar os objetos','Trocar os objetos a cada novo exercício')}${toggle('haptics','Resposta tátil','Quando o navegador e o dispositivo oferecerem suporte')}${audioControl()}<div class="divider"></div><h3>Treino auditivo</h3>${auditoryControl('settings-auditory-interval')}</section><section class="card"><h2>Aparência</h2><div class="settings-row"><div><b>Tema</b><p>Acompanhe o sistema ou escolha manualmente</p></div><select id="theme" aria-label="Tema"><option value="system" ${state.settings.theme==='system'?'selected':''}>Sistema</option><option value="light" ${state.settings.theme==='light'?'selected':''}>Claro</option><option value="dark" ${state.settings.theme==='dark'?'selected':''}>Escuro</option></select></div></section><section class="card"><h2>Atualizações</h2><div class="settings-row"><div><span class="fine">Versão instalada</span><h3 class="no-margin">v${VERSION}</h3></div><span class="badge ${remoteVersion&&P.compareVersions(remoteVersion,VERSION)>0?'amber':'neutral'}" id="version-state">${esc(versionStatus)}</span></div><div class="grid2">${pressBtn('check-update',checking?'Verificando…':'Verificar','btn',checking?'disabled':'')}${pressBtn('apply-update','Atualizar aplicativo','btn primary',remoteVersion&&P.compareVersions(remoteVersion,VERSION)>0&&!checking?'':'disabled')}</div><p class="fine no-margin" style="margin-top:10px">Verifica a versão automaticamente somente na abertura real do aplicativo. Seu histórico e suas preferências são preservados</p></section><section class="card"><h2>Dados locais</h2><p class="small">O progresso fica salvo neste navegador e dispositivo. Não depende de conta, API externa ou assinatura</p>${pressBtn('export','Exportar backup do progresso','btn full')}${pressBtn('import','Importar backup do progresso','btn full')}<input id="import-file" type="file" accept=".json,application/json" hidden>${pressBtn('reset','Zerar progresso','btn danger full')}<p class="fine no-margin" style="margin-top:10px">${storageOK?'Armazenamento local disponível':'Não foi possível acessar o armazenamento local neste navegador'}</p></section><p class="fine" style="text-align:center">Polygraph Trainer · v${VERSION}<br>Método de Bryn Reynolds, variação de Andy (Keepers 12)</p>`;}
+function settings(){return `${title('Ajustes','Personalize a experiência de aprendizagem')}<section class="card"><h2>Treinamento</h2><h3>Auxílio matemático</h3>${levelControl()}<div class="divider"></div>${toggle('presentation','Dicas de apresentação','Mostrar roteiro e orientações de condução')}${toggle('showMental','Mostrar imagem mental','Visualizar a posição dos objetos durante o treinamento')}${toggle('memory','Treino de memória','Ocultar respostas anteriores nos modos assistido e sem dicas')}${toggle('soloCount','Treinar contagem de SIM','Etapa opcional no modo guiado de uma pessoa')}${toggle('variety','Variar os objetos','Trocar os objetos a cada novo exercício')}${toggle('haptics','Resposta tátil','Quando o navegador e o dispositivo oferecerem suporte')}${audioControl()}${voiceControl()}<div class="divider"></div><h3>Treino auditivo</h3>${auditoryControl('settings-auditory-interval')}</section><section class="card"><h2>Aparência</h2><div class="settings-row"><div><b>Tema</b><p>Acompanhe o sistema ou escolha manualmente</p></div><select id="theme" aria-label="Tema"><option value="system" ${state.settings.theme==='system'?'selected':''}>Sistema</option><option value="light" ${state.settings.theme==='light'?'selected':''}>Claro</option><option value="dark" ${state.settings.theme==='dark'?'selected':''}>Escuro</option></select></div></section><section class="card"><h2>Atualizações</h2><div class="settings-row"><div><span class="fine">Versão instalada</span><h3 class="no-margin">v${VERSION}</h3></div><span class="badge ${remoteVersion&&P.compareVersions(remoteVersion,VERSION)>0?'amber':'neutral'}" id="version-state">${esc(versionStatus)}</span></div><div class="grid2">${pressBtn('check-update',checking?'Verificando…':'Verificar','btn',checking?'disabled':'')}${pressBtn('apply-update','Atualizar aplicativo','btn primary',remoteVersion&&P.compareVersions(remoteVersion,VERSION)>0&&!checking?'':'disabled')}</div><p class="fine no-margin" style="margin-top:10px">Verifica a versão automaticamente somente na abertura real do aplicativo. Seu histórico e suas preferências são preservados</p></section><section class="card"><h2>Dados locais</h2><p class="small">O progresso fica salvo neste navegador e dispositivo. Não depende de conta, API externa ou assinatura</p>${pressBtn('export','Exportar backup do progresso','btn full')}${pressBtn('import','Importar backup do progresso','btn full')}<input id="import-file" type="file" accept=".json,application/json" hidden>${pressBtn('reset','Zerar progresso','btn danger full')}<p class="fine no-margin" style="margin-top:10px">${storageOK?'Armazenamento local disponível':'Não foi possível acessar o armazenamento local neste navegador'}</p></section><p class="fine" style="text-align:center">Polygraph Trainer · v${VERSION}<br>Método de Bryn Reynolds, variação de Andy (Keepers 12)</p>`;}
 function render(scroll=false){applyTheme();document.body.classList.toggle('training-focus',isFocused());const screen=$('#screen');let html=tab==='train'?train():tab==='learn'?learn():tab==='stats'?stats():settings();screen.dataset.tab=tab;screen.innerHTML=html;document.querySelectorAll('.bottom-nav [data-nav]').forEach(b=>{if(b.dataset.nav===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(scroll)window.scrollTo(0,0);renderCount++;}
 function goto(t){stopSpeech();cancelAdvance();focusDialog=null;tab=t;notice=null;render(true);}
 function setLevel(l){if(!P.HINTS.includes(l))return;cancelAdvance();state.settings.level=l;const r=state.runs[mode()];if(r&&r.stage!=='result'){if(l==='guided'){r.usedHint=true;if(r.stage==='questions'){for(let i=0;i<r.q;i++){const c=P.getCase(mode(),r.id);r.normal[i]=P.decode(c.raw,c.speakers).normalized[i];}}}if(l!=='guided'&&(r.stage==='count'||r.stage==='role'||r.stage==='visual'))r.stage='deduce';}notice=null;saveRender();if(focusDialog)document.querySelector('.focus-sheet-head button')?.focus();}
@@ -506,18 +589,22 @@ function toggleSetting(k){
   }
   saveRender();
 }
-function handleAction(a,v){const r=run();switch(a){case'auditory-play':playAuditorySequence();break;case'auditory-stop':stopSpeech();render();break;case'auditory-return':if(isAuditory()&&r?.heard&&r.stage==='listen'){stopSpeech();r.stage='audio-answer';if(state.settings.auditoryMental)r.usedHint=true;saveRender(true);}break;case'auditory-submit':submitAuditory();break;case'auditory-result-audio':playAuditoryResult();break;case'start':start();break;case'repeat':start(true);break;case'replay-audio':speakQuestion(true);break;case'resume':focusDialog=null;state.open=true;if(isAuditory()){if(r?.stage==='audio-answer'&&state.settings.auditoryMental)r.usedHint=true;saveRender(true);if(r?.stage==='listen')playAuditorySequence();break;}if(r&&!guided()&&['count','role','visual'].includes(r.stage))r.stage='deduce';if(r&&guided()&&!trainsCount()&&r.stage==='count')r.stage='role';saveRender(true);speakQuestion();break;case'discard':if(confirm('Abandonar este exercício sem registrar o resultado?')){stopSpeech();runMap()[mode()]=null;state.open=false;saveRender(true);}break;case'pause':stopSpeech();cancelAdvance();focusDialog=null;state.open=false;notice=null;saveRender(true);break;case'focus-method':openFocusDialog('method');break;case'focus-presentation':openFocusDialog('presentation');break;case'focus-history':openFocusDialog('history');break;case'focus-options':openFocusDialog('options');break;case'focus-review':openFocusDialog('review');break;case'focus-close':closeFocusDialog();break;case'deduction-next':cancelAdvance();advanceDeduction();break;case'deduction-back':if(r?.stage==='deduce'){cancelAdvance();r.deductionIndex=Math.max(0,deductionIndex(r)-1);notice=null;saveRender();}break;case'normalize':case'count':case'role':if(r)checkpoint(a,Number(v));break;case'next-question':cancelAdvance();if(!r||r.stage!=='questions')break;if(guided()&&isDuo()&&r.normal[r.q]===null)break;if(!isDuo())for(let i=0;i<=r.q;i++)r.normal[i]=decode().normalized[i];if(r.q<2){r.q++;}else{r.stage=guided()?(trainsCount()?'count':'role'):'deduce';}notice=null;saveRender(true);if(r.stage==='questions')speakQuestion();else stopSpeech();break;case'count-next':cancelAdvance();if(r?.count!==null&&r?.stage==='count'){r.stage='role';notice=null;saveRender(true);}break;case'role-next':cancelAdvance();if(r?.role!==null&&r?.stage==='role'){r.stage='visual';r.visualCorrected=false;notice=null;saveRender(true);}break;case'visual-choice':if(r?.stage==='visual'&&!r.visualCorrected){const d=decode();if(Number(v)!==Number(d.truthA)){r.checkpointErrors++;notice={good:false,text:'Ainda não, use a regra: verdade é ímpar, mentira é par'};buzz(true);saveRender();}else{r.visualCorrected=true;notice=null;visualAnimation=!d.truthA;buzz();saveRender(true);visualAnimation=false;queueAdvance('visual-next',d.truthA?620:950);}}break;case'visual-next':cancelAdvance();if(r?.stage==='visual'&&r.visualCorrected){r.stage='deduce';notice=null;saveRender(true);}break;case'compare-visual':if(r?.stage==='result'){resultBaseView=!resultBaseView;render();}break;case'submit':submit();break;case'learn-start':state.exercise='standard';state.settings.level='guided';tab='train';if(run()&&run().stage!=='result'){run().usedHint=true;state.open=true;saveRender(true);speakQuestion();}else start();break;case'check-update':checkUpdates(false);break;case'apply-update':updateApp();break;case'export':exportBackup();break;case'import':$('#import-file')?.click();break;case'reset':if(confirm('Tem certeza de que deseja zerar o histórico dos dois modos? Suas preferências serão mantidas')){state.progress=P.emptyProgress();state.runs={duo:null,solo:null};state.auditoryRuns={duo:null,solo:null};state.open=false;saveRender();toast('Progresso zerado');}break;}}
+function handleAction(a,v){const r=run();switch(a){case'preview-voice':previewVoice();break;case'auditory-play':playAuditorySequence();break;case'auditory-stop':stopSpeech();render();break;case'auditory-return':if(isAuditory()&&r?.heard&&r.stage==='listen'){stopSpeech();r.stage='audio-answer';if(state.settings.auditoryMental)r.usedHint=true;saveRender(true);}break;case'auditory-submit':submitAuditory();break;case'auditory-result-audio':playAuditoryResult();break;case'start':start();break;case'repeat':start(true);break;case'replay-audio':speakQuestion(true);break;case'resume':focusDialog=null;state.open=true;if(isAuditory()){if(r?.stage==='audio-answer'&&state.settings.auditoryMental)r.usedHint=true;saveRender(true);if(r?.stage==='listen')playAuditorySequence();break;}if(r&&!guided()&&['count','role','visual'].includes(r.stage))r.stage='deduce';if(r&&guided()&&!trainsCount()&&r.stage==='count')r.stage='role';saveRender(true);speakQuestion();break;case'discard':if(confirm('Abandonar este exercício sem registrar o resultado?')){stopSpeech();runMap()[mode()]=null;state.open=false;saveRender(true);}break;case'pause':stopSpeech();cancelAdvance();focusDialog=null;state.open=false;notice=null;saveRender(true);break;case'focus-method':openFocusDialog('method');break;case'focus-presentation':openFocusDialog('presentation');break;case'focus-history':openFocusDialog('history');break;case'focus-options':openFocusDialog('options');break;case'focus-review':openFocusDialog('review');break;case'focus-close':closeFocusDialog();break;case'deduction-next':cancelAdvance();advanceDeduction();break;case'deduction-back':if(r?.stage==='deduce'){cancelAdvance();r.deductionIndex=Math.max(0,deductionIndex(r)-1);notice=null;saveRender();}break;case'normalize':case'count':case'role':if(r)checkpoint(a,Number(v));break;case'next-question':cancelAdvance();if(!r||r.stage!=='questions')break;if(guided()&&isDuo()&&r.normal[r.q]===null)break;if(!isDuo())for(let i=0;i<=r.q;i++)r.normal[i]=decode().normalized[i];if(r.q<2){r.q++;}else{r.stage=guided()?(trainsCount()?'count':'role'):'deduce';}notice=null;saveRender(true);if(r.stage==='questions')speakQuestion();else stopSpeech();break;case'count-next':cancelAdvance();if(r?.count!==null&&r?.stage==='count'){r.stage='role';notice=null;saveRender(true);}break;case'role-next':cancelAdvance();if(r?.role!==null&&r?.stage==='role'){r.stage='visual';r.visualCorrected=false;notice=null;saveRender(true);}break;case'visual-choice':if(r?.stage==='visual'&&!r.visualCorrected){const d=decode();if(Number(v)!==Number(d.truthA)){r.checkpointErrors++;notice={good:false,text:'Ainda não, use a regra: verdade é ímpar, mentira é par'};buzz(true);saveRender();}else{r.visualCorrected=true;notice=null;visualAnimation=!d.truthA;buzz();saveRender(true);visualAnimation=false;queueAdvance('visual-next',d.truthA?620:950);}}break;case'visual-next':cancelAdvance();if(r?.stage==='visual'&&r.visualCorrected){r.stage='deduce';notice=null;saveRender(true);}break;case'compare-visual':if(r?.stage==='result'){resultBaseView=!resultBaseView;render();}break;case'submit':submit();break;case'learn-start':state.exercise='standard';state.settings.level='guided';tab='train';if(run()&&run().stage!=='result'){run().usedHint=true;state.open=true;saveRender(true);speakQuestion();}else start();break;case'check-update':checkUpdates(false);break;case'apply-update':updateApp();break;case'export':exportBackup();break;case'import':$('#import-file')?.click();break;case'reset':if(confirm('Tem certeza de que deseja zerar o histórico dos dois modos? Suas preferências serão mantidas')){state.progress=P.emptyProgress();state.runs={duo:null,solo:null};state.auditoryRuns={duo:null,solo:null};state.open=false;saveRender();toast('Progresso zerado');}break;}}
 function exportBackup(){const data={...state,exportedAt:new Date().toISOString()};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='polygraph-trainer-backup.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 function validBackup(data){return data&&data.schema===1&&P.MODES.every(m=>{const a=data.progress?.[m];if(!a||!Number.isInteger(a.round)||a.round<0||!Array.isArray(a.history)||!a.records||!a.families||!Number.isInteger(a.streak)||!Number.isInteger(a.best))return false;if(a.history.length>500||!a.history.every(h=>h&&!!P.getCase(m,h.id)&&Number.isFinite(h.ms)&&h.ms>=0&&Number.isInteger(h.checkpointErrors)&&h.checkpointErrors>=0&&typeof h.correct==='boolean'&&typeof h.clean==='boolean'&&typeof h.usedHint==='boolean'))return false; if(!Object.values(a.families).every(f=>f&&Number.isFinite(f.pressure)&&f.pressure>=0&&f.pressure<=5&&Number.isFinite(f.n)&&f.n>=0&&Number.isFinite(f.errors)&&f.errors>=0))return false;return Object.entries(a.records).every(([id,s])=>!!P.getCase(m,id)&&['n','correct','clean','errors','streak','level','dueRound','dueAt','lastRound','lastAt','avgMs'].every(k=>Number.isFinite(s[k])&&s[k]>=0)&&s.clean<=s.correct&&s.correct<=s.n&&s.level<=6);});}
 async function importBackup(file){if(!file)return;try{if(file.size>4000000)throw Error('Arquivo muito grande');const data=JSON.parse(await file.text());if(!validBackup(data))throw Error('Backup incompatível');if(!confirm('Substituir o progresso atual pelos dados deste backup?'))return;state.progress=data.progress;state.runs={duo:null,solo:null};state.auditoryRuns={duo:null,solo:null};state.open=false;saveRender();toast('Progresso importado');}catch(e){toast('Não foi possível importar esse backup');}}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.nav){goto(b.dataset.nav);return;}if(b.dataset.mode){if(P.MODES.includes(b.dataset.mode)){stopSpeech();state.mode=b.dataset.mode;state.open=false;notice=null;saveRender(true);}return;}if(b.dataset.exercise){if(['standard','auditory'].includes(b.dataset.exercise)){stopSpeech();cancelAdvance();state.exercise=b.dataset.exercise;state.open=false;notice=null;saveRender(true);}return;}if(b.dataset.auditoryAnswer){chooseAuditory(b.dataset.auditoryAnswer,Number(b.dataset.value));return;}if(b.dataset.level){setLevel(b.dataset.level);return;}if(b.dataset.toggle){toggleSetting(b.dataset.toggle);return;}if(b.dataset.learn){learnTab=b.dataset.learn;render();return;}if(b.dataset.answer){chooseDeduction(b.dataset.answer,Number(b.dataset.value));return;}if(b.dataset.action)handleAction(b.dataset.action,b.dataset.value);});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&focusDialog){e.preventDefault();closeFocusDialog();}});
-document.addEventListener('change',e=>{if(e.target.dataset?.auditoryInterval!==undefined){const v=Number(e.target.value);if([1,2,3].includes(v)){state.settings.auditoryInterval=v;saveRender();}return;}if(e.target.dataset?.audio!==undefined){setAudio(e.target.value);return;}if(e.target.id==='theme'){state.settings.theme=e.target.value;saveRender();}if(e.target.id==='import-file'){const file=e.target.files?.[0];e.target.value='';importBackup(file);}});
+document.addEventListener('change',e=>{if(e.target.dataset?.voice!==undefined){const v=e.target.value;if(v==='auto'||brazilianVoices().some(voice=>voiceId(voice)===v)){stopSpeech();state.settings.voice=v;saveRender();}return;}if(e.target.dataset?.auditoryInterval!==undefined){const v=Number(e.target.value);if([1,2,3].includes(v)){state.settings.auditoryInterval=v;saveRender();}return;}if(e.target.dataset?.audio!==undefined){setAudio(e.target.value);return;}if(e.target.id==='theme'){state.settings.theme=e.target.value;saveRender();}if(e.target.id==='import-file'){const file=e.target.files?.[0];e.target.value='';importBackup(file);}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){const was=isAuditory()&&auditoryPlaying;stopSpeech();if(was&&isFocused())render();}});
 // Cache busting com consulta única na execução inicial, mais comando manual.
 function versionUI(){if(tab==='settings')render();}
 async function checkUpdates(autoApply=false){if(checking)return;checking=true;versionStatus='Verificando…';versionUI();try{const response=await fetch('./version.json?check='+Date.now(),{cache:'no-store',credentials:'same-origin'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(P.compareVersions(data?.version,VERSION)===null)throw Error('Versão inválida');remoteVersion=data.version;const available=P.compareVersions(remoteVersion,VERSION)>0;versionStatus=available?'Nova versão disponível':'Atualizado';if(autoApply&&available&&new URL(location.href).searchParams.get('v')!==remoteVersion)updateApp();}catch(_){remoteVersion=null;versionStatus='Não foi possível verificar';}finally{checking=false;versionUI();}}
 function updateApp(){if(updateReloading||!remoteVersion||P.compareVersions(remoteVersion,VERSION)!==1)return;updateReloading=true;persist();const u=new URL('./',location.href);u.searchParams.set('v',remoteVersion);u.searchParams.set('t',String(Date.now()));location.replace(u.href);}
+if(speechAvailable()){
+  brazilianVoices();
+  window.speechSynthesis.addEventListener?.('voiceschanged',()=>{if(tab==='settings')render();});
+}
 render();checkUpdates(true);
 // A PWA não faz verificação de versão ao retornar do segundo plano.
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js?v='+VERSION,{scope:'./',updateViaCache:'none'}).catch(()=>{});

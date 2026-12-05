@@ -10,8 +10,8 @@ function fixture(initial=null,withSpeech=false,withRecorded=false){
  const nil={textContent:'',classList:{add(){},remove(){}},setAttribute(){},focus(){}};
  const body={classList:{toggle(k,v){if(v)classes.add(k);else classes.delete(k);}}};
  const document={body,documentElement:{dataset:{}},querySelector(s){return s==='#screen'?screen:s==='#toast'?nil:null;},querySelectorAll(){return [];},addEventListener(){},activeElement:null};
- const ctx={document,localStorage:{getItem(){return store;},setItem(_,v){store=v;}},navigator:{},matchMedia:()=>({matches:false}),Polygraph:P,Date,URL,location:{href:'https://example.test/polygraph/',protocol:'https:',replace(){}},fetch:async()=>({ok:true,json:async()=>({version:'1.0.9'})}),scrollTo(){},setTimeout(fn,delay){delays.push(delay);timers.set(++seq,fn);return seq;},clearTimeout(n){timers.delete(n);},console};
- if(withSpeech){ctx.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};ctx.speechSynthesis={getVoices:()=>[{lang:"en-US"},{lang:"pt-BR",localService:true}],speak(u){spoken.push(u);},cancel(){cancellations++;}};}
+ const ctx={document,localStorage:{getItem(){return store;},setItem(_,v){store=v;}},navigator:{},matchMedia:()=>({matches:false}),Polygraph:P,Date,URL,location:{href:'https://example.test/polygraph/',protocol:'https:',replace(){}},fetch:async()=>({ok:true,json:async()=>({version:'1.0.10'})}),scrollTo(){},setTimeout(fn,delay){delays.push(delay);timers.set(++seq,fn);return seq;},clearTimeout(n){timers.delete(n);},console};
+ if(withSpeech){ctx.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};ctx.speechSynthesis={getVoices:()=>Array.isArray(withSpeech)?withSpeech:[{lang:"en-US"},{lang:"pt-BR",localService:true}],speak(u){spoken.push(u);},cancel(){cancellations++;}};}
  if(withRecorded){
   ctx.Audio=class {constructor(){media=this;}play(){played.push(this.src);return Promise.resolve();}pause(){cancellations++;}};
   ctx.PolygraphAudio={};
@@ -236,3 +236,65 @@ for(let i=0;i<4;i++){const k=order[i];varied.run(`chooseAuditory('${k}',${i===2?
 varied.run('submitAuditory()');assert.equal(varied.played.at(-1),'data:audio/mpeg;base64,'+varied.auditoryClips['result:varied:4']);
 assert.equal(Object.keys(varied.auditoryClips).length,80);
 console.log('OK: '+checkedAuditory+' cenários auditivos, 16 máscaras de erro, respostas em bloco, pausa/repetição, resultado falado, imagem opcional, sessões independentes e objetos variados');
+
+// Native voice takes precedence in both training modes. Keep exact raw answers, timing and cancellation.
+const voices=[
+ {name:'English',lang:'en-US',voiceURI:'en',localService:true},
+ {name:'Outra voz brasileira',lang:'pt-BR',voiceURI:'other',localService:true},
+ {name:'Luciana',lang:'pt-BR',voiceURI:'luciana',localService:true},
+ {name:'Luciana (Premium)',lang:'pt-BR',voiceURI:'luciana-premium',localService:true},
+ {name:'Português de Portugal',lang:'pt-PT',voiceURI:'pt-pt',localService:true},
+];
+const voiced=fixture(null,voices,true);
+voiced.set('solo','guided','solo:001:0');
+voiced.run("speakQuestion(true)");
+assert.equal(voiced.spoken.at(-1).voice.voiceURI,'luciana-premium');
+voiced.run("goto('settings')");
+assert.match(voiced.html(),/Luciana \(Premium\)/);
+assert.match(voiced.html(),/Ouvir amostra/);
+assert(!voiced.html().includes('Português de Portugal'));
+voiced.run("state.settings.voice='other';persist();previewVoice()");
+assert.equal(voiced.spoken.at(-1).voice.voiceURI,'other');
+assert.match(voiced.spoken.at(-1).text,/Não. Sim. Não/);
+assert.equal(fixture(voiced.data(),voices).data().settings.voice,'other');
+for(const mode of P.MODES)for(const c of P.cases[mode]){
+ const t=fixture(null,voices,true);setListening(t,mode,c.id,3);
+ const entries=JSON.parse(JSON.stringify(t.run('auditoryEntries()')));
+ t.run("playAuditorySequence()");
+ for(let i=0;i<entries.length;i++){
+   const current=t.spoken.at(-1),entry=entries[i];
+   assert.equal(current.voice.voiceURI,'luciana-premium');
+   assert.equal(current.text,entry.text);
+   if(entry.step){
+     const idx=entry.step-1,reply=c.raw[idx]?'Sim':'Não';
+     const expected=mode==='duo'?t.data().auditoryRuns[mode].names[c.speakers[idx]]+' respondeu: '+reply:reply;
+     assert.equal(current.text,expected);
+   }
+   current.onstart?.();
+   current.onend();
+   if(entry.gap)assert.equal(t.delays.at(-1),entry.gap*1000);
+   t.flush();
+ }
+ assert.equal(t.data().auditoryRuns[mode].stage,'audio-answer');
+ assert.equal(t.played.length,0);
+ const expected=P.compareAnswer(c,{}).expected;
+ for(let i=0;i<4;i++){const k=order[i];t.run(`chooseAuditory('${k}',${i===0?1-expected[k]:expected[k]})`);}
+ t.run('submitAuditory()');
+ assert.match(t.spoken.at(-1).text,/Você acertou 3 de quatro respostas/);
+ assert.match(t.spoken.at(-1).text,mode==='duo'?/identidade do mentiroso/:/perfil psicológico/);
+ t.spoken.at(-1).onend();
+}
+const nativePause=fixture(null,voices,true);setListening(nativePause,'solo',P.cases.solo[0].id);
+nativePause.run('playAuditorySequence()');const oldUtterance=nativePause.spoken.at(-1);
+nativePause.run("handleAction('auditory-stop')");const spokenCount=nativePause.spoken.length;
+oldUtterance.onend();oldUtterance.onerror({error:'canceled'});nativePause.flush();
+assert.equal(nativePause.spoken.length,spokenCount);assert.equal(nativePause.played.length,0);
+assert.equal(nativePause.data().auditoryRuns.solo.stage,'listen');
+const nativeError=fixture(null,voices,true);setListening(nativeError,'solo',P.cases.solo[0].id);
+nativeError.run('playAuditorySequence()');nativeError.spoken.at(-1).onend();nativeError.flush();
+nativeError.spoken.at(-1).onerror({error:'voice-unavailable'});
+const secondKey=nativeError.run('auditoryEntries()[1].key');
+assert.equal(nativeError.played.at(-1),'data:audio/mpeg;base64,'+nativeError.clips[secondKey]);
+nativeError.finishClip();nativeError.flush();nativeError.finishClip();
+assert.equal(nativeError.data().auditoryRuns.solo.stage,'audio-answer');
+console.log('OK: Luciana premium, seleção e prévia, 72 sequências com fala nativa e pausas, feedback, cancelamento e recuperação de falhas');

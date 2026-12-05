@@ -16,14 +16,14 @@ O aplicativo é estático, sem APIs, dependências ou servidor pago. Publique a 
 - Imagem mental provisória em todos os níveis (opcional nos Ajustes), respostas individuais sem confirmação e contagem individual opcional
 - Mapa visual de memória, com os punhos suspensos ou os participantes e animação da inversão das posições
 - Revisão adaptativa individual por cenário e famílias de erros, com intervalo mínimo de um exercício antes da repetição de um erro
-- Respostas faladas em português via voz de português brasileiro do navegador, com 63 trechos de áudio locais de reserva (gerados pelo sintetizador meSpeak/eSpeak, https://www.masswerk.at/mespeak/), com reprodução manual e modo opcional de perguntas e respostas
+- Respostas faladas em português via voz de português brasileiro do navegador, com prioridade à Luciana quando disponível, seleção e prévia nos Ajustes, com 63 trechos de áudio locais de reserva (gerados pelo sintetizador meSpeak/eSpeak, https://www.masswerk.at/mespeak/), com reprodução manual e modo opcional de perguntas e respostas
 - Layout responsivo de treino, com perguntas e imagem mental lado a lado no desktop e controles acessíveis sem rolagem nas telas habituais
-- Treino auditivo independente: três respostas em sequência com intervalo de 1, 2 ou 3 segundos, imagem mental opcional (desligada por padrão), uma única confirmação das quatro deduções e feedback falado, com nomes de referência e locuções locais
+- Treino auditivo independente: três respostas em sequência com intervalo de 1, 2 ou 3 segundos, imagem mental opcional (desligada por padrão), uma única confirmação das quatro deduções e feedback falado pela voz selecionada, com nomes de referência e locuções locais de reserva
 - Estatísticas, backup de progresso e preferências locais
 
 ## Versionamento
 
-A versão atual é 1.0.9. Ao publicar nova versão, alinhe a constante VERSION em `app.js` e `sw.js`, os parâmetros `v` em `index.html` e `manifest.webmanifest` e a versão em `version.json`. A consulta sem cache é feita apenas na abertura real do JS e por comando manual; voltar do segundo plano não dispara a verificação. O service worker oferece fallback offline sem apagar os dados do usuário
+A versão atual é 1.0.10. Ao publicar nova versão, alinhe a constante VERSION em `app.js` e `sw.js`, os parâmetros `v` em `index.html` e `manifest.webmanifest` e a versão em `version.json`. A consulta sem cache é feita apenas na abertura real do JS e por comando manual; voltar do segundo plano não dispara a verificação. O service worker oferece fallback offline sem apagar os dados do usuário
 
 ## Testes
 
