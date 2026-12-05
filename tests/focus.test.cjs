@@ -5,17 +5,18 @@ const fs=require('node:fs');const vm=require('node:vm');const path=require('node
 const P=require('../engine.js');
 const source=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
 const order=['role','together','first','second'];
-function fixture(initial=null){
- let store=initial?JSON.stringify(initial):null,seq=0;const timers=new Map();const screen={innerHTML:''};const classes=new Set();
+function fixture(initial=null,withSpeech=false){
+ let store=initial?JSON.stringify(initial):null,seq=0;const spoken=[];let cancellations=0;const timers=new Map();const screen={innerHTML:'',dataset:{}};const classes=new Set();
  const nil={textContent:'',classList:{add(){},remove(){}},setAttribute(){},focus(){}};
  const body={classList:{toggle(k,v){if(v)classes.add(k);else classes.delete(k);}}};
  const document={body,documentElement:{dataset:{}},querySelector(s){return s==='#screen'?screen:s==='#toast'?nil:null;},querySelectorAll(){return [];},addEventListener(){},activeElement:null};
- const ctx={document,localStorage:{getItem(){return store;},setItem(_,v){store=v;}},navigator:{},matchMedia:()=>({matches:false}),Polygraph:P,Date,URL,location:{href:'https://example.test/polygraph/',protocol:'https:',replace(){}},fetch:async()=>({ok:true,json:async()=>({version:'1.0.6'})}),scrollTo(){},setTimeout(fn){timers.set(++seq,fn);return seq;},clearTimeout(n){timers.delete(n);},console};
+ const ctx={document,localStorage:{getItem(){return store;},setItem(_,v){store=v;}},navigator:{},matchMedia:()=>({matches:false}),Polygraph:P,Date,URL,location:{href:'https://example.test/polygraph/',protocol:'https:',replace(){}},fetch:async()=>({ok:true,json:async()=>({version:'1.0.7'})}),scrollTo(){},setTimeout(fn){timers.set(++seq,fn);return seq;},clearTimeout(n){timers.delete(n);},console};
+ if(withSpeech){ctx.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};ctx.speechSynthesis={getVoices:()=>[{lang:"en-US"},{lang:"pt-BR",localService:true}],speak(u){spoken.push(u);},cancel(){cancellations++;}};}
  ctx.window=ctx;const sandbox=vm.createContext(ctx);vm.runInContext(source,sandbox);
  const run=code=>vm.runInContext(code,sandbox);
  const flush=()=>{const jobs=[...timers.values()];timers.clear();for(const fn of jobs)fn();};
  const set=(mode,level,id,opts={})=>run(`state.mode=${JSON.stringify(mode)};state.settings.level=${JSON.stringify(level)};state.settings.memory=${!!opts.memory};state.settings.soloCount=${!!opts.soloCount};state.settings.showMental=${opts.showMental!==false};state.runs[mode()]=makeRun(${JSON.stringify(id)});state.open=true;focusDialog=null;notice=null;saveRender();`);
- return {run,flush,set,html:()=>screen.innerHTML,data:()=>JSON.parse(store),classes};
+ return {run,flush,set,html:()=>screen.innerHTML,data:()=>JSON.parse(store),classes,spoken,cancellations:()=>cancellations};
 }
 let count=0;
 for(const mode of P.MODES)for(const c of P.cases[mode]){
@@ -103,3 +104,44 @@ const data=legacy.data();delete data.settings.soloCount;delete data.settings.sho
 const migrated=fixture(data);assert.match(migrated.html(),/Perfil psicológico/);assert(!migrated.html().includes('class="focus-count"'));assert(migrated.html().includes('class="visual-token '));
 legacy.run("openFocusDialog('options')");legacy.run("toggleSetting('soloCount')");legacy.run("closeFocusDialog()");assert.equal(legacy.data().runs.solo.stage,'role');
 console.log('OK: contagem individual opcional nos 8 cenários, imagem mental configurável nos 6 modos e migração de exercícios antigos');
+
+// Speech must use only the original replies. Never speak on rerender, normalization or deductions.
+const audio=fixture(null,true);
+audio.set('solo','guided','solo:001:0');
+assert.equal(audio.spoken.length,0); // reloaded mid-question: manual playback, not unsolicited speech
+audio.run("handleAction('replay-audio')");
+assert.equal(audio.spoken[0].text,P.getCase('solo','solo:001:0').raw[0]?'Sim':'Não');
+assert.equal(audio.spoken[0].lang,'pt-BR');
+assert.equal(audio.spoken[0].voice.lang,'pt-BR');
+audio.run("render();handleAction('next-question')");
+assert.equal(audio.spoken.length,2);
+audio.run("handleAction('focus-options')");
+assert(audio.html().includes('data-audio'));
+audio.run("setAudio('full');closeFocusDialog();handleAction('replay-audio')");
+assert.match(audio.spoken.at(-1).text,/\? (Sim|Não)$/);
+audio.run("handleAction('next-question')");
+assert.match(audio.spoken.at(-1).text,/Os dois objetos estão na mesma mão\?/);
+const before=audio.spoken.length;
+audio.run("handleAction('next-question')");
+assert.equal(audio.spoken.length,before);
+assert(audio.cancellations()>0);
+audio.set('duo','guided','duo:101:5');
+const caseAudio=P.getCase('duo','duo:101:5'),decoded=P.decode(caseAudio.raw,caseAudio.speakers);
+audio.run("setAudio('responses');handleAction('replay-audio')");
+assert.equal(audio.spoken.at(-1).text,audio.data().runs.duo.names[caseAudio.speakers[0]]+' respondeu: '+(caseAudio.raw[0]?'Sim':'Não'));
+const beforeNormalize=audio.spoken.length;
+audio.run(`checkpoint('normalize',${Number(!decoded.normalized[0])})`);
+assert.equal(audio.spoken.length,beforeNormalize);
+audio.run(`checkpoint('normalize',${Number(decoded.normalized[0])})`);
+audio.flush();
+assert.equal(audio.spoken.length,beforeNormalize+1);
+assert.equal(audio.spoken.at(-1).text,audio.data().runs.duo.names[caseAudio.speakers[1]]+' respondeu: '+(caseAudio.raw[1]?'Sim':'Não'));
+audio.run("setAudio('off')");
+const beforeOff=audio.spoken.length;
+audio.run(`checkpoint('normalize',${Number(decoded.normalized[1])})`);audio.flush();
+assert.equal(audio.spoken.length,beforeOff);
+audio.run("handleAction('replay-audio')");assert.equal(audio.spoken.length,beforeOff+1);
+assert.equal(fixture(audio.data(),true).data().settings.audio,'off');
+audio.run("handleAction('pause');setAudio('responses');handleAction('resume')");
+assert.equal(audio.spoken.length,beforeOff+2);
+console.log('OK: áudio em português, respostas originais, nomes, avanço guiado, repetição manual, preferências e silêncio nas deduções');

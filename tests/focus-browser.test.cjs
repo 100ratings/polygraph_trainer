@@ -15,7 +15,7 @@ const order=['role','together','first','second'];
      const key='polygraph-trainer-v1',P=window.Polygraph;
      const prior=JSON.parse(localStorage.getItem(key)||'null');
      const r={id,names:['Pedro','Mariana'],objects:[{article:'a',name:'moeda'},{article:'o',name:'anel'}],q:0,stage:'questions',normal:[null,null,null],count:null,role:null,visualCorrected:false,answers:{},checkpointErrors:0,usedHint:level==='guided',startedAt:Date.now(),result:null,...options.run};
-     localStorage.setItem(key,JSON.stringify({schema:1,mode,settings:{theme:options.theme||'light',level,presentation:true,haptics:false,variety:false,memory:!!options.memory,soloCount:!!options.soloCount,showMental:options.showMental!==false},progress:prior?.progress||P.emptyProgress(),runs:{duo:mode==='duo'?r:null,solo:mode==='solo'?r:null},open:true}));
+     localStorage.setItem(key,JSON.stringify({schema:1,mode,settings:{theme:options.theme||'light',level,presentation:true,haptics:false,variety:false,memory:!!options.memory,soloCount:!!options.soloCount,showMental:options.showMental!==false,audio:"off"},progress:prior?.progress||P.emptyProgress(),runs:{duo:mode==='duo'?r:null,solo:mode==='solo'?r:null},open:true}));
    },{mode,level,id,options});
    await page.reload();await page.locator('.focus-main').waitFor();
  }
@@ -112,7 +112,7 @@ const order=['role','together','first','second'];
  assert.equal(await page.locator('.focus-main .visual-token').count(),1);
  await click('[data-action=pause]');await click('[data-action=resume]');await waitStep('Pergunta 1 de 3');
  // Check small/large phone viewport geometry with long object/participant names, and dark theme.
- for(const size of [{width:320,height:568},{width:375,height:620},{width:390,height:700},{width:428,height:800},{width:430,height:932}]){
+ for(const size of [{width:320,height:568},{width:375,height:620},{width:390,height:700},{width:428,height:800},{width:430,height:932},{width:800,height:600},{width:1024,height:600},{width:1280,height:720},{width:1440,height:900}]){
    await page.setViewportSize(size);
    for(const mode of ['duo','solo']){
      const id=mode==='duo'?'duo:101:5':'solo:101:0',d=P.decode(P.getCase(mode,id).raw,P.getCase(mode,id).speakers);
@@ -126,5 +126,5 @@ const order=['role','together','first','second'];
  }
  assert.deepEqual(errors,[]);
  await browser.close();
- console.log('OK: fluxo guiado automático, erros e correção, modos assistido/sem dicas, histórico, retomada e cinco tamanhos de tela');
+ console.log('OK: fluxo guiado automático, erros e correção, modos assistido/sem dicas, histórico, retomada e nove tamanhos de tela');
 })().catch(e=>{console.error(e);process.exit(1)});

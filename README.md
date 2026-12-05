@@ -16,11 +16,13 @@ O aplicativo é estático, sem APIs, dependências ou servidor pago. Publique a 
 - Imagem mental provisória em todos os níveis (opcional nos Ajustes), respostas individuais sem confirmação e contagem individual opcional
 - Mapa visual de memória, com os punhos suspensos ou os participantes e animação da inversão das posições
 - Revisão adaptativa individual por cenário e famílias de erros, com intervalo mínimo de um exercício antes da repetição de um erro
+- Respostas faladas em português via voz do navegador, com reprodução manual e modo opcional de perguntas e respostas
+- Layout responsivo de treino, com perguntas e imagem mental lado a lado no desktop e controles acessíveis sem rolagem nas telas habituais
 - Estatísticas, backup de progresso e preferências locais
 
 ## Versionamento
 
-A versão atual é 1.0.6. Ao publicar nova versão, alinhe a constante VERSION em `app.js` e `sw.js`, os parâmetros `v` em `index.html` e `manifest.webmanifest` e a versão em `version.json`. A consulta sem cache é feita apenas na abertura real do JS e por comando manual; voltar do segundo plano não dispara a verificação. O service worker oferece fallback offline sem apagar os dados do usuário
+A versão atual é 1.0.7. Ao publicar nova versão, alinhe a constante VERSION em `app.js` e `sw.js`, os parâmetros `v` em `index.html` e `manifest.webmanifest` e a versão em `version.json`. A consulta sem cache é feita apenas na abertura real do JS e por comando manual; voltar do segundo plano não dispara a verificação. O service worker oferece fallback offline sem apagar os dados do usuário
 
 ## Testes
 
@@ -29,4 +31,4 @@ A versão atual é 1.0.6. Ao publicar nova versão, alinhe a constante VERSION e
 Os testes verificam exaustivamente as 72 combinações, as quatro revelações, o intervalo de revisão, as prioridades de erros, a persistência por serialização e a comparação de versões
 
 
-`node tests/focus.test.cjs` verifica os 216 fluxos de treinamento nos três níveis, retomada, mudança de assistência, correção e persistência. Para inspeção visual em tamanhos móveis, use `tests/viewport.html` (sem salvar dados). O teste opcional `tests/focus-browser.test.cjs` usa Playwright com um navegador instalado e servidor local (APP_URL).
+`node tests/focus.test.cjs` verifica os 216 fluxos de treinamento nos três níveis, retomada, mudança de assistência, correção e persistência. Para inspeção visual em tamanhos móveis e desktop, use `tests/viewport.html` (sem salvar dados). O teste opcional `tests/focus-browser.test.cjs` usa Playwright com um navegador instalado e servidor local (APP_URL).

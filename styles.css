@@ -149,3 +149,101 @@ body.training-focus{overflow:hidden}
 .normalization-item small{font-size:10px;line-height:1.2;color:var(--muted)}
 .focus-sheet-content .normalization-caption{font-size:12px}
 @media(max-width:360px){.normalization-grid{gap:4px}.normalization-item{padding:6px 2px;gap:3px}.normalization-source{font-size:10px}.normalization-flow{gap:2px;font-size:12px}.normalization-flow>strong{font-size:12px;padding:3px}.normalization-caption{font-size:11px}.normalization-item small{font-size:9px}}
+
+/* Keep audio at the spoken answer, rather than adding another row of controls. */
+.focus-reply{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px}
+.focus-audio{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--green)}
+.focus-audio:not(:disabled):active{transform:translateY(-50%) scale(.96)}
+.focus-audio svg{width:20px;height:20px}
+.audio-settings{border-top:1px solid var(--line);padding-top:12px;margin-top:5px}
+.audio-settings select{width:47%;min-width:0;max-width:47%;font-size:15px;text-overflow:ellipsis}
+.focus-sheet-content .audio-settings p{font-size:12px;line-height:1.35;margin-top:3px}
+
+/* The train screen fits the available height whenever content and text size permit. */
+@media(max-height:760px) and (max-width:799px){
+  body:not(.training-focus) #screen[data-tab=train]{padding-top:14px;padding-bottom:calc(75px + var(--safe-b))}
+  .home-intro{margin-bottom:12px}
+  .home-intro h1{font-size:clamp(25px,7vw,30px)}
+  .home-compact{padding:15px}
+  .home-compact .hero-heading{margin:8px 0 12px;font-size:23px}
+  .home-level{margin-bottom:5px}
+  .home-level .fine{min-height:0}
+  .home-compact .toggle-row{margin:0 0 5px}
+  .home-compact .hero-metrics{margin-top:12px;padding-top:9px}
+}
+@media(max-height:620px) and (max-width:799px){
+  body:not(.training-focus) .topbar{padding-top:calc(5px + var(--safe-t));padding-bottom:5px}
+  body:not(.training-focus) #screen[data-tab=train]{padding-top:9px;padding-bottom:calc(66px + var(--safe-b))}
+  .home-intro{margin-bottom:7px}.home-intro .lead{margin:3px 0 0;font-size:13px}
+  #screen[data-tab=train] .mode-switch{margin-bottom:8px}.home-compact{padding:11px 12px;margin-bottom:7px}
+  .home-compact .hero-heading{font-size:21px;margin:7px 0 9px}
+  .home-compact .hero-metrics{margin-top:8px;padding-top:6px}
+  .home-compact .hero-metrics b{font-size:17px}.home-compact .hero-metrics span{font-size:11px}
+  .home-compact .toggle-row{min-height:36px}
+  .focus-spoken strong{font-size:33px}
+  .focus-reply{min-height:40px}
+}
+/* Desktop and landscape tablets: work across the screen, not in a phone-sized column. */
+@media(min-width:800px){
+  body{background:var(--bg)}
+  .app-shell{max-width:1180px;box-shadow:none}
+  .topbar{padding-left:32px;padding-right:32px}
+  #screen{padding:24px 32px calc(80px + var(--safe-b))}
+  .bottom-nav{max-width:1180px;border-left:0;border-right:0}
+  body:not(.training-focus) #screen[data-tab=train]{width:min(100%,780px);margin:0 auto}
+  .home-compact{padding:22px 26px}
+  .home-compact .hero-heading{font-size:29px;margin-bottom:14px}
+  .home-level .fine{min-height:0}
+  #screen[data-tab=settings]{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr auto;gap:12px;align-content:start;align-items:start}
+  #screen[data-tab=settings]>.tab-title,#screen[data-tab=settings]>p:last-child{grid-column:1/-1}
+  #screen[data-tab=settings]>.card{margin:0}
+  #screen[data-tab=settings]>.card:nth-child(2){grid-row:2/span 3;grid-column:1}
+  #screen[data-tab=settings]>.card:nth-child(n+3){grid-column:2}
+  #screen[data-tab=stats],#screen[data-tab=learn]{width:min(100%,940px);margin:0 auto}
+  .focus-exercise{--focus-gutter:clamp(22px,4vw,48px);--focus-map-height:clamp(185px,45dvh,330px)}
+  .focus-main{padding-top:calc(var(--safe-t) + 17px);padding-bottom:calc(var(--safe-b) + 20px);gap:12px}
+  .focus-header{gap:16px}
+  .focus-progress-label{font-size:13px}
+  .focus-level{font-size:14px}
+  .focus-center,.focus-result .focus-center{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(min-content,1fr);gap:clamp(20px,4vw,48px);align-items:center;padding:0}
+  .focus-prompt,.focus-result .focus-prompt{gap:12px;padding:8px 2px}
+  .focus-kicker{font-size:12px}
+  .focus-prompt h1{font-size:clamp(26px,3.2vw,40px);line-height:1.12}
+  .focus-reference,.focus-spoken span{font-size:15px}
+  .focus-spoken strong{font-size:clamp(40px,5.5vw,62px)}
+  .focus-visual,.focus-map,.focus-result .focus-visual,.focus-result .focus-map{min-height:var(--focus-map-height);height:var(--focus-map-height);justify-content:center}
+  .focus-map .visual-stage{max-width:480px}
+  .focus-map .visual-heading{height:24px}
+  .focus-map .visual-heading h2{font-size:14px}
+  .focus-map .visual-token-layer,.focus-map .visual-token-layer.visual-empty{height:clamp(48px,9dvh,77px)}
+  .focus-map .visual-token{width:79px}
+  .focus-map .visual-object-img{width:62px;height:clamp(35px,7dvh,57px)}
+  .focus-map .visual-emoji{height:clamp(35px,7dvh,57px);line-height:clamp(35px,7dvh,57px);font-size:36px}
+  .focus-map .visual-token>span:last-child{font-size:12px}
+  .focus-map .visual-fist,.focus-result .focus-map .visual-fist,.focus-map .visual-person,.focus-result .focus-map .visual-person{height:clamp(75px,calc(var(--focus-map-height) - 120px),200px);max-width:220px}
+  .focus-map .visual-avatar{height:clamp(64px,calc(var(--focus-map-height) - 145px),130px);width:clamp(64px,calc(var(--focus-map-height) - 145px),130px)}
+  .focus-map .visual-initial{right:calc(50% - 45px);font-size:12px}
+  .focus-map .visual-place-label{font-size:13px}
+  .focus-map.visual-duo .visual-place-label{font-size:18px}
+  .focus-map .visual-location .fine{font-size:13px}
+  .focus-controls{max-width:680px;gap:10px}
+  .focus-controls .choice,.focus-next{min-height:54px;font-size:17px}
+  .focus-tools button{font-size:13px;flex-direction:row;gap:6px}
+  .focus-tools button svg{width:18px;height:18px}
+  .focus-result-list{max-width:450px}
+  .focus-result-row,.focus-result-row b{font-size:15px}
+  .focus-result-row{min-height:39px}
+  .focus-overlay{position:fixed;align-items:center}
+  .focus-sheet{max-width:560px;max-height:calc(100dvh - 36px);border-radius:24px;padding:20px;gap:12px}
+}
+@media(min-width:800px) and (max-height:700px){
+  .focus-main{gap:5px;padding-top:8px;padding-bottom:8px}
+  .focus-prompt,.focus-result .focus-prompt{gap:6px}
+  .focus-prompt h1{font-size:clamp(24px,3vw,34px)}
+  .focus-controls{gap:5px}
+  .focus-controls .choice,.focus-next{min-height:48px}
+  .focus-result-row{min-height:31px}
+  .focus-result-actions{gap:4px}
+  .focus-exercise{--focus-map-height:clamp(165px,45dvh,300px)}
+  body:not(.training-focus) #screen[data-tab=train]{padding-top:16px;padding-bottom:74px}
+}
